@@ -4,167 +4,379 @@
   "title": "Product catalog",
   "description": "네이버 쇼핑 검색 API 응답 필드 + 사이즈별 실측/재고 + 스타일 태그. 단위는 cm, 가격은 원(KRW).",
   "type": "object",
-  "required": ["version", "products"],
+  "required": [
+    "version",
+    "products"
+  ],
   "properties": {
-    "$schema": { "type": "string" },
-    "version": { "type": "integer" },
-    "updatedAt": { "type": "string", "format": "date-time" },
-    "products": { "type": "array", "items": { "$ref": "#/$defs/product" } }
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "products": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/product"
+      }
+    }
   },
-
   "$defs": {
     "product": {
       "type": "object",
-      "required": ["id", "source", "naver", "category", "sizes", "styleTags"],
+      "required": [
+        "id",
+        "source",
+        "naver",
+        "category",
+        "sizes",
+        "styleTags"
+      ],
       "properties": {
-        "id": { "type": "string", "description": "앱 내부 고유 ID (예: naver-<productId>)" },
+        "id": {
+          "type": "string",
+          "description": "앱 내부 고유 ID (예: naver-<productId>)"
+        },
         "source": {
           "type": "string",
-          "enum": ["naver", "coupang", "manual", "sample"],
+          "enum": [
+            "naver",
+            "coupang",
+            "manual",
+            "sample"
+          ],
           "description": "상품 정보 출처. sample = 개발용 가짜 데이터"
         },
-
         "naver": {
           "description": "네이버 쇼핑 검색 API(/v1/search/shop.json) items[] 원본 필드. 문자열 그대로 보관하고 표시용 값은 display에서 가공.",
           "type": "object",
-          "required": ["title", "link", "image", "lprice", "mallName", "productId"],
+          "required": [
+            "title",
+            "link",
+            "image",
+            "lprice",
+            "mallName",
+            "productId"
+          ],
           "properties": {
-            "title":       { "type": "string", "description": "상품명 (<b> 태그 포함될 수 있음)" },
-            "link":        { "type": "string", "description": "구매(상세) 링크" },
-            "image":       { "type": "string", "description": "썸네일 이미지 URL" },
-            "lprice":      { "type": "string", "description": "최저가 (문자열 숫자)" },
-            "hprice":      { "type": "string", "description": "최고가 (없으면 빈 문자열)" },
-            "mallName":    { "type": "string", "description": "쇼핑몰 이름" },
-            "productId":   { "type": "string" },
-            "productType": { "type": "string", "description": "네이버 상품군/유형 코드 (문자열 숫자)" },
-            "brand":       { "type": "string" },
-            "maker":       { "type": "string" },
-            "category1":   { "type": "string" },
-            "category2":   { "type": "string" },
-            "category3":   { "type": "string" },
-            "category4":   { "type": "string" }
+            "title": {
+              "type": "string",
+              "description": "상품명 (<b> 태그 포함될 수 있음)"
+            },
+            "link": {
+              "type": "string",
+              "description": "구매(상세) 링크"
+            },
+            "image": {
+              "type": "string",
+              "description": "썸네일 이미지 URL"
+            },
+            "lprice": {
+              "type": "string",
+              "description": "최저가 (문자열 숫자)"
+            },
+            "hprice": {
+              "type": "string",
+              "description": "최고가 (없으면 빈 문자열)"
+            },
+            "mallName": {
+              "type": "string",
+              "description": "쇼핑몰 이름"
+            },
+            "productId": {
+              "type": "string"
+            },
+            "productType": {
+              "type": "string",
+              "description": "네이버 상품군/유형 코드 (문자열 숫자)"
+            },
+            "brand": {
+              "type": "string"
+            },
+            "maker": {
+              "type": "string"
+            },
+            "category1": {
+              "type": "string"
+            },
+            "category2": {
+              "type": "string"
+            },
+            "category3": {
+              "type": "string"
+            },
+            "category4": {
+              "type": "string"
+            }
           }
         },
-
         "display": {
           "description": "화면 표시용 정제값 (title의 HTML 태그 제거, 가격 숫자화)",
           "type": "object",
           "properties": {
-            "name":  { "type": "string" },
-            "brand": { "type": "string" },
-            "price": { "type": "integer", "minimum": 0 }
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": "string"
+            },
+            "price": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
-
         "category": {
           "type": "string",
-          "enum": ["top", "bottom", "shoes", "outer", "onepiece"],
+          "enum": [
+            "top",
+            "bottom",
+            "shoes",
+            "outer",
+            "onepiece"
+          ],
           "description": "코디 추천용 대분류. 마네킹 실측 오버레이는 top/outer 대상"
         },
-        "subCategory": { "type": "string", "description": "예: 티셔츠, 셔츠, 니트, 슬랙스, 데님, 스니커즈" },
-        "gender": { "type": "string", "enum": ["male", "female", "unisex"] },
-        "color": { "type": "string", "description": "대표 색상 이름 (사진 검색 매칭용, 마네킹 착장 색). 예: 화이트, 네이비" },
-        "colorHex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "선택. 마네킹 착장 색을 정확히 지정할 때 (#rrggbb). 없으면 color 이름으로 추정" },
-        "fitType": { "type": "string", "enum": ["slim", "regular", "semi-over", "oversized"] },
+        "subCategory": {
+          "type": "string",
+          "description": "예: 티셔츠, 셔츠, 니트, 슬랙스, 데님, 스니커즈"
+        },
+        "gender": {
+          "type": "string",
+          "enum": [
+            "male",
+            "female",
+            "unisex"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "description": "대표 색상 이름 (사진 검색 매칭용, 마네킹 착장 색). 예: 화이트, 네이비"
+        },
+        "colorHex": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "선택. 마네킹 착장 색을 정확히 지정할 때 (#rrggbb). 없으면 color 이름으로 추정"
+        },
+        "fitType": {
+          "type": "string",
+          "enum": [
+            "slim",
+            "regular",
+            "semi-over",
+            "oversized"
+          ]
+        },
+        "shoulderStructure": {
+          "type": "string",
+          "enum": [
+            "soft",
+            "structured"
+          ],
+          "default": "soft",
+          "description": "어깨 구조. soft = 티셔츠·니트처럼 어깨가 몸 경사를 따라 내려감(기본값), structured = 어깨 패드·재킷처럼 어깨선이 수평으로 서고 각짐. 마네킹 착장 모양에만 영향"
+        },
         "fabric": {
           "type": "object",
           "properties": {
-            "composition": { "type": "string", "description": "예: 면 100%" },
-            "stretch": { "type": "string", "enum": ["none", "low", "medium", "high"], "description": "신축성 — 핏 예측 시 허용 오차에 반영" }
+            "composition": {
+              "type": "string",
+              "description": "예: 면 100%"
+            },
+            "stretch": {
+              "type": "string",
+              "enum": [
+                "none",
+                "low",
+                "medium",
+                "high"
+              ],
+              "description": "신축성 — 핏 예측 시 허용 오차에 반영"
+            }
           }
         },
-
         "styleTags": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "AI 코디 추천/사진 검색 매칭용 태그 (예: 캐주얼, 미니멀, 스트릿, 오피스, 꾸안꾸)"
         },
-
         "sizes": {
           "type": "array",
           "minItems": 1,
-          "items": { "$ref": "#/$defs/size" }
+          "items": {
+            "$ref": "#/$defs/size"
+          }
         },
-
         "sizeChart": {
           "description": "실측 데이터 출처. 상세페이지 실측표 캡처를 비전 모델이 읽어 자동 입력",
           "type": "object",
           "properties": {
-            "source": { "type": "string", "enum": ["vision", "manual", "none"] },
-            "imageUrl": { "type": "string", "description": "실측표 캡처 이미지 경로/URL" },
-            "model": { "type": "string", "description": "읽어들인 비전 모델 ID" },
-            "extractedAt": { "type": "string", "format": "date-time" },
-            "verified": { "type": "boolean", "description": "사람이 값을 확인했는지" }
+            "source": {
+              "type": "string",
+              "enum": [
+                "vision",
+                "manual",
+                "none"
+              ]
+            },
+            "imageUrl": {
+              "type": "string",
+              "description": "실측표 캡처 이미지 경로/URL"
+            },
+            "model": {
+              "type": "string",
+              "description": "읽어들인 비전 모델 ID"
+            },
+            "extractedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "verified": {
+              "type": "boolean",
+              "description": "사람이 값을 확인했는지"
+            }
           }
         },
-
         "stockCheckedAt": {
           "type": "string",
           "format": "date-time",
           "description": "재고 정보 기준 시각. 화면에는 '최신 재고는 구매 링크에서 확인' 안내와 함께 표시"
         },
-
         "tryon": {
           "description": "대표 체형별 fal.ai 가상 피팅 결과 (미리 생성). key = 대표 체형 ID",
           "type": "object",
-          "additionalProperties": { "type": "string", "description": "결과 이미지 경로/URL" }
+          "additionalProperties": {
+            "type": "string",
+            "description": "결과 이미지 경로/URL"
+          }
         }
       }
     },
-
     "size": {
       "type": "object",
-      "required": ["label", "stock"],
+      "required": [
+        "label",
+        "stock"
+      ],
       "properties": {
-        "label": { "type": "string", "description": "예: S, M, L, XL, 28, 30, 260" },
+        "label": {
+          "type": "string",
+          "description": "예: S, M, L, XL, 28, 30, 260"
+        },
         "measurements": {
           "description": "category=top/outer면 topMeasurements, bottom이면 bottomMeasurements. shoes는 생략 가능",
           "oneOf": [
-            { "$ref": "#/$defs/topMeasurements" },
-            { "$ref": "#/$defs/bottomMeasurements" }
+            {
+              "$ref": "#/$defs/topMeasurements"
+            },
+            {
+              "$ref": "#/$defs/bottomMeasurements"
+            }
           ]
         },
-        "stock": { "$ref": "#/$defs/stock" }
+        "stock": {
+          "$ref": "#/$defs/stock"
+        }
       }
     },
-
     "topMeasurements": {
       "type": "object",
-      "required": ["shoulderWidth", "chestHalf", "totalLength", "sleeveLength", "sleeveWidth"],
+      "required": [
+        "shoulderWidth",
+        "chestHalf",
+        "totalLength",
+        "sleeveLength",
+        "sleeveWidth"
+      ],
       "additionalProperties": false,
       "properties": {
-        "shoulderWidth": { "type": "number", "description": "어깨너비 (어깨 솔기 끝~끝)" },
-        "chestHalf":     { "type": "number", "description": "가슴단면 (겨드랑이 아래 좌우 직선). 둘레 비교 시 ×2" },
-        "totalLength":   { "type": "number", "description": "총장 (목뒤 ~ 밑단)" },
-        "sleeveLength":  { "type": "number", "description": "소매길이 (어깨 솔기 ~ 소매 끝)" },
-        "sleeveWidth":   { "type": "number", "description": "소매통 (겨드랑이 지점 소매 단면). 팔둘레 비교 시 ×2" }
+        "shoulderWidth": {
+          "type": "number",
+          "description": "어깨너비 (어깨 솔기 끝~끝)"
+        },
+        "chestHalf": {
+          "type": "number",
+          "description": "가슴단면 (겨드랑이 아래 좌우 직선). 둘레 비교 시 ×2"
+        },
+        "totalLength": {
+          "type": "number",
+          "description": "총장 (목뒤 ~ 밑단)"
+        },
+        "sleeveLength": {
+          "type": "number",
+          "description": "소매길이 (어깨 솔기 ~ 소매 끝)"
+        },
+        "sleeveWidth": {
+          "type": "number",
+          "description": "소매통 (겨드랑이 지점 소매 단면). 팔둘레 비교 시 ×2"
+        }
       }
     },
-
     "bottomMeasurements": {
       "type": "object",
-      "required": ["waistHalf", "totalLength"],
+      "required": [
+        "waistHalf",
+        "totalLength"
+      ],
       "additionalProperties": false,
       "properties": {
-        "waistHalf":   { "type": "number", "description": "허리단면" },
-        "hipHalf":     { "type": "number", "description": "엉덩이단면" },
-        "thighHalf":   { "type": "number", "description": "허벅지단면" },
-        "rise":        { "type": "number", "description": "밑위" },
-        "hemHalf":     { "type": "number", "description": "밑단단면" },
-        "totalLength": { "type": "number", "description": "총장" }
+        "waistHalf": {
+          "type": "number",
+          "description": "허리단면"
+        },
+        "hipHalf": {
+          "type": "number",
+          "description": "엉덩이단면"
+        },
+        "thighHalf": {
+          "type": "number",
+          "description": "허벅지단면"
+        },
+        "rise": {
+          "type": "number",
+          "description": "밑위"
+        },
+        "hemHalf": {
+          "type": "number",
+          "description": "밑단단면"
+        },
+        "totalLength": {
+          "type": "number",
+          "description": "총장"
+        }
       }
     },
-
     "stock": {
       "type": "object",
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "properties": {
         "status": {
           "type": "string",
-          "enum": ["in_stock", "low", "out_of_stock", "unknown"],
+          "enum": [
+            "in_stock",
+            "low",
+            "out_of_stock",
+            "unknown"
+          ],
           "description": "네이버 API는 재고를 주지 않으므로 수동/추정값이면 unknown 사용 가능"
         },
-        "quantity": { "type": ["integer", "null"], "minimum": 0, "description": "수량을 알 때만" }
+        "quantity": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "수량을 알 때만"
+        }
       }
     }
   }

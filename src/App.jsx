@@ -83,9 +83,14 @@ export default function App() {
           <Mannequin
             body={body}
             height={height}
-            gender={input.gender}
-            muscular={input.muscleMass === 'muscular'}
+            shape={{
+              gender: input.gender,
+              bodyFat: input.bodyFat,
+              torsoDepth: input.torsoDepth,
+              muscleMass: input.muscleMass,
+            }}
             garment={tab === 'fit' ? garment : null}
+            structure={product?.shoulderStructure ?? 'soft'}
             color={garmentColor(product)}
             fit={tab === 'fit' ? fit : null}
             showFitLabels={showFitLabels}

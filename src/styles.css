@@ -29,11 +29,11 @@ header h1 { font-size: 20px; margin: 0; }
 }
 .tabs button.on, .segmented label.on, .sizes button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-.layout { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.2fr); gap: 24px; margin-top: 16px; }
+.layout { display: grid; grid-template-columns: minmax(320px, 1.35fr) minmax(320px, 1fr); gap: 24px; margin-top: 16px; }
 @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
 
 .mannequin { margin: 0; position: sticky; top: 16px; }
-.mannequin svg { width: 100%; max-height: 80vh; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.mannequin svg { display: block; width: 100%; height: auto; max-height: 86vh; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
 .mannequin .body > * { fill: var(--skin); stroke: var(--skin-line); stroke-width: 0.4; }
 .mannequin .garment polygon { stroke: var(--garment-line); stroke-width: 0.4; stroke-linejoin: round; }
 .mannequin .garment line { stroke-linecap: round; }

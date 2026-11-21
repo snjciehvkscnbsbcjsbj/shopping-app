@@ -144,3 +144,27 @@ describe('josa', () => {
     assert.equal(josa('어깨', '이', '가'), '어깨가');
   });
 });
+
+describe('샘플 상품 데이터', () => {
+  const products = readJson('../../data/products.json').products;
+  const tops = products.filter((p) => p.category === 'top');
+  test('상의는 S~XL 실측 5개 항목과 어깨 구조를 가짐', () => {
+    assert.ok(tops.length >= 5);
+    for (const p of tops) {
+      assert.equal(p.source, 'sample');
+      assert.ok(['soft', 'structured'].includes(p.shoulderStructure), p.id);
+      assert.deepEqual(p.sizes.map((s) => s.label), ['S', 'M', 'L', 'XL'], p.id);
+      for (const s of p.sizes) {
+        for (const k of ['shoulderWidth', 'chestHalf', 'totalLength', 'sleeveLength', 'sleeveWidth']) {
+          assert.equal(typeof s.measurements[k], 'number', `${p.id} ${s.label} ${k}`);
+        }
+      }
+      // 사이즈가 커질수록 가슴단면·총장이 커짐
+      for (let i = 1; i < p.sizes.length; i++) {
+        assert.ok(p.sizes[i].measurements.chestHalf > p.sizes[i - 1].measurements.chestHalf, p.id);
+        assert.ok(p.sizes[i].measurements.totalLength > p.sizes[i - 1].measurements.totalLength, p.id);
+      }
+    }
+    assert.equal(tops.filter((p) => p.shoulderStructure === 'structured').length, 1);
+  });
+});

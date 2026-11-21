@@ -1,7 +1,7 @@
 {
   "$schema": "./products.schema.json",
   "version": 1,
-  "updatedAt": "2026-11-21T00:00:00+09:00",
+  "updatedAt": "2026-11-22T00:00:00+09:00",
   "products": [
     {
       "id": "sample-top-001",
@@ -32,8 +32,13 @@
       "gender": "unisex",
       "color": "화이트",
       "fitType": "semi-over",
+      "shoulderStructure": "soft",
       "fabric": { "composition": "면 100%", "stretch": "low" },
-      "styleTags": ["캐주얼", "미니멀", "데일리"],
+      "styleTags": [
+        "캐주얼",
+        "미니멀",
+        "데일리"
+      ],
       "sizes": [
         {
           "label": "S",
@@ -62,6 +67,270 @@
         "verified": false
       },
       "stockCheckedAt": "2026-11-21T00:00:00+09:00",
+      "tryon": {}
+    },
+    {
+      "id": "sample-top-002",
+      "source": "sample",
+      "naver": {
+        "title": "<b>레귤러핏</b> 코튼 반팔 티셔츠 네이비 (샘플)",
+        "link": "https://example.com/products/sample-top-002",
+        "image": "https://example.com/images/sample-top-002.jpg",
+        "lprice": "19900",
+        "hprice": "",
+        "mallName": "샘플스토어",
+        "productId": "00000000003",
+        "productType": "1",
+        "brand": "SAMPLE",
+        "maker": "SAMPLE",
+        "category1": "패션의류",
+        "category2": "남성의류",
+        "category3": "티셔츠",
+        "category4": ""
+      },
+      "display": {
+        "name": "레귤러핏 코튼 반팔 티셔츠 네이비 (샘플)",
+        "brand": "SAMPLE",
+        "price": 19900
+      },
+      "category": "top",
+      "subCategory": "티셔츠",
+      "gender": "unisex",
+      "color": "네이비",
+      "fitType": "regular",
+      "shoulderStructure": "soft",
+      "fabric": { "composition": "면 100%", "stretch": "low" },
+      "styleTags": [
+        "캐주얼",
+        "베이직",
+        "데일리"
+      ],
+      "sizes": [
+        {
+          "label": "S",
+          "measurements": { "shoulderWidth": 44, "chestHalf": 50, "totalLength": 68, "sleeveLength": 20, "sleeveWidth": 18.5 },
+          "stock": { "status": "in_stock", "quantity": 7 }
+        },
+        {
+          "label": "M",
+          "measurements": { "shoulderWidth": 46, "chestHalf": 52.5, "totalLength": 70, "sleeveLength": 21, "sleeveWidth": 19.5 },
+          "stock": { "status": "in_stock", "quantity": 15 }
+        },
+        {
+          "label": "L",
+          "measurements": { "shoulderWidth": 48, "chestHalf": 55, "totalLength": 72, "sleeveLength": 22, "sleeveWidth": 20.5 },
+          "stock": { "status": "in_stock", "quantity": 9 }
+        },
+        {
+          "label": "XL",
+          "measurements": { "shoulderWidth": 50, "chestHalf": 57.5, "totalLength": 74, "sleeveLength": 23, "sleeveWidth": 21.5 },
+          "stock": { "status": "low", "quantity": 1 }
+        }
+      ],
+      "sizeChart": {
+        "source": "manual",
+        "imageUrl": "",
+        "verified": false
+      },
+      "stockCheckedAt": "2026-11-22T00:00:00+09:00",
+      "tryon": {}
+    },
+    {
+      "id": "sample-top-003",
+      "source": "sample",
+      "naver": {
+        "title": "<b>오버핏</b> 헤비코튼 반팔 티셔츠 블랙 (샘플)",
+        "link": "https://example.com/products/sample-top-003",
+        "image": "https://example.com/images/sample-top-003.jpg",
+        "lprice": "32000",
+        "hprice": "",
+        "mallName": "샘플스토어",
+        "productId": "00000000004",
+        "productType": "1",
+        "brand": "SAMPLE",
+        "maker": "SAMPLE",
+        "category1": "패션의류",
+        "category2": "남성의류",
+        "category3": "티셔츠",
+        "category4": ""
+      },
+      "display": {
+        "name": "오버핏 헤비코튼 반팔 티셔츠 블랙 (샘플)",
+        "brand": "SAMPLE",
+        "price": 32000
+      },
+      "category": "top",
+      "subCategory": "티셔츠",
+      "gender": "unisex",
+      "color": "블랙",
+      "fitType": "oversized",
+      "shoulderStructure": "soft",
+      "fabric": { "composition": "면 100% (헤비 20수)", "stretch": "none" },
+      "styleTags": [
+        "스트릿",
+        "캐주얼",
+        "오버핏"
+      ],
+      "sizes": [
+        {
+          "label": "S",
+          "measurements": { "shoulderWidth": 52, "chestHalf": 57, "totalLength": 70, "sleeveLength": 22, "sleeveWidth": 22 },
+          "stock": { "status": "in_stock", "quantity": 4 }
+        },
+        {
+          "label": "M",
+          "measurements": { "shoulderWidth": 54, "chestHalf": 59.5, "totalLength": 72, "sleeveLength": 23, "sleeveWidth": 23 },
+          "stock": { "status": "in_stock", "quantity": 11 }
+        },
+        {
+          "label": "L",
+          "measurements": { "shoulderWidth": 56, "chestHalf": 62, "totalLength": 74, "sleeveLength": 24, "sleeveWidth": 24 },
+          "stock": { "status": "in_stock", "quantity": 6 }
+        },
+        {
+          "label": "XL",
+          "measurements": { "shoulderWidth": 58, "chestHalf": 64.5, "totalLength": 76, "sleeveLength": 25, "sleeveWidth": 25 },
+          "stock": { "status": "out_of_stock", "quantity": 0 }
+        }
+      ],
+      "sizeChart": {
+        "source": "manual",
+        "imageUrl": "",
+        "verified": false
+      },
+      "stockCheckedAt": "2026-11-22T00:00:00+09:00",
+      "tryon": {}
+    },
+    {
+      "id": "sample-top-004",
+      "source": "sample",
+      "naver": {
+        "title": "<b>슬림핏</b> 스판 긴팔 티셔츠 베이지 (샘플)",
+        "link": "https://example.com/products/sample-top-004",
+        "image": "https://example.com/images/sample-top-004.jpg",
+        "lprice": "24900",
+        "hprice": "",
+        "mallName": "샘플스토어",
+        "productId": "00000000005",
+        "productType": "1",
+        "brand": "SAMPLE",
+        "maker": "SAMPLE",
+        "category1": "패션의류",
+        "category2": "남성의류",
+        "category3": "티셔츠",
+        "category4": ""
+      },
+      "display": {
+        "name": "슬림핏 스판 긴팔 티셔츠 베이지 (샘플)",
+        "brand": "SAMPLE",
+        "price": 24900
+      },
+      "category": "top",
+      "subCategory": "긴팔 티셔츠",
+      "gender": "unisex",
+      "color": "베이지",
+      "fitType": "slim",
+      "shoulderStructure": "soft",
+      "fabric": { "composition": "면 95%, 스판덱스 5%", "stretch": "medium" },
+      "styleTags": [
+        "미니멀",
+        "오피스",
+        "레이어드"
+      ],
+      "sizes": [
+        {
+          "label": "S",
+          "measurements": { "shoulderWidth": 41, "chestHalf": 46, "totalLength": 64, "sleeveLength": 60, "sleeveWidth": 15.5 },
+          "stock": { "status": "in_stock", "quantity": 6 }
+        },
+        {
+          "label": "M",
+          "measurements": { "shoulderWidth": 43, "chestHalf": 48.5, "totalLength": 66, "sleeveLength": 61.5, "sleeveWidth": 16.5 },
+          "stock": { "status": "in_stock", "quantity": 8 }
+        },
+        {
+          "label": "L",
+          "measurements": { "shoulderWidth": 45, "chestHalf": 51, "totalLength": 68, "sleeveLength": 63, "sleeveWidth": 17.5 },
+          "stock": { "status": "low", "quantity": 2 }
+        },
+        {
+          "label": "XL",
+          "measurements": { "shoulderWidth": 47, "chestHalf": 53.5, "totalLength": 70, "sleeveLength": 64.5, "sleeveWidth": 18.5 },
+          "stock": { "status": "unknown", "quantity": null }
+        }
+      ],
+      "sizeChart": {
+        "source": "manual",
+        "imageUrl": "",
+        "verified": false
+      },
+      "stockCheckedAt": "2026-11-22T00:00:00+09:00",
+      "tryon": {}
+    },
+    {
+      "id": "sample-top-005",
+      "source": "sample",
+      "naver": {
+        "title": "<b>숄더패드</b> 반팔 티셔츠 블랙 (샘플)",
+        "link": "https://example.com/products/sample-top-005",
+        "image": "https://example.com/images/sample-top-005.jpg",
+        "lprice": "39000",
+        "hprice": "",
+        "mallName": "샘플스토어",
+        "productId": "00000000006",
+        "productType": "1",
+        "brand": "SAMPLE",
+        "maker": "SAMPLE",
+        "category1": "패션의류",
+        "category2": "남성의류",
+        "category3": "티셔츠",
+        "category4": ""
+      },
+      "display": {
+        "name": "숄더패드 반팔 티셔츠 블랙 (샘플)",
+        "brand": "SAMPLE",
+        "price": 39000
+      },
+      "category": "top",
+      "subCategory": "티셔츠",
+      "gender": "unisex",
+      "color": "블랙",
+      "fitType": "regular",
+      "shoulderStructure": "structured",
+      "fabric": { "composition": "면 100%, 어깨 패드", "stretch": "low" },
+      "styleTags": [
+        "모던",
+        "미니멀",
+        "파워숄더"
+      ],
+      "sizes": [
+        {
+          "label": "S",
+          "measurements": { "shoulderWidth": 46, "chestHalf": 51, "totalLength": 66, "sleeveLength": 21, "sleeveWidth": 19 },
+          "stock": { "status": "in_stock", "quantity": 3 }
+        },
+        {
+          "label": "M",
+          "measurements": { "shoulderWidth": 48, "chestHalf": 53.5, "totalLength": 68, "sleeveLength": 22, "sleeveWidth": 20 },
+          "stock": { "status": "in_stock", "quantity": 5 }
+        },
+        {
+          "label": "L",
+          "measurements": { "shoulderWidth": 50, "chestHalf": 56, "totalLength": 70, "sleeveLength": 23, "sleeveWidth": 21 },
+          "stock": { "status": "in_stock", "quantity": 4 }
+        },
+        {
+          "label": "XL",
+          "measurements": { "shoulderWidth": 52, "chestHalf": 58.5, "totalLength": 72, "sleeveLength": 24, "sleeveWidth": 22 },
+          "stock": { "status": "low", "quantity": 1 }
+        }
+      ],
+      "sizeChart": {
+        "source": "manual",
+        "imageUrl": "",
+        "verified": false
+      },
+      "stockCheckedAt": "2026-11-22T00:00:00+09:00",
       "tryon": {}
     },
     {
@@ -94,7 +363,11 @@
       "color": "베이지",
       "fitType": "regular",
       "fabric": { "composition": "면 98%, 폴리우레탄 2%", "stretch": "medium" },
-      "styleTags": ["캐주얼", "미니멀", "꾸안꾸"],
+      "styleTags": [
+        "캐주얼",
+        "미니멀",
+        "꾸안꾸"
+      ],
       "sizes": [
         {
           "label": "30",
