@@ -11,7 +11,8 @@
     "dev:api": "vercel dev",
     "build": "vite build",
     "preview": "vite preview",
-    "test:tryon": "node scripts/testTryon.js"
+    "test:tryon": "node scripts/testTryon.js",
+    "test": "node --test \"src/lib/**/*.test.js\""
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -36,6 +36,11 @@
       "styleTags": ["캐주얼", "미니멀", "데일리"],
       "sizes": [
         {
+          "label": "S",
+          "measurements": { "shoulderWidth": 48, "chestHalf": 53.5, "totalLength": 68, "sleeveLength": 21, "sleeveWidth": 20 },
+          "stock": { "status": "in_stock", "quantity": 5 }
+        },
+        {
           "label": "M",
           "measurements": { "shoulderWidth": 50, "chestHalf": 56, "totalLength": 70, "sleeveLength": 22, "sleeveWidth": 21 },
           "stock": { "status": "in_stock", "quantity": 12 }

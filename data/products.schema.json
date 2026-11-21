@@ -63,7 +63,8 @@
         },
         "subCategory": { "type": "string", "description": "예: 티셔츠, 셔츠, 니트, 슬랙스, 데님, 스니커즈" },
         "gender": { "type": "string", "enum": ["male", "female", "unisex"] },
-        "color": { "type": "string", "description": "대표 색상 (사진 검색 매칭용)" },
+        "color": { "type": "string", "description": "대표 색상 이름 (사진 검색 매칭용, 마네킹 착장 색). 예: 화이트, 네이비" },
+        "colorHex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "선택. 마네킹 착장 색을 정확히 지정할 때 (#rrggbb). 없으면 color 이름으로 추정" },
         "fitType": { "type": "string", "enum": ["slim", "regular", "semi-over", "oversized"] },
         "fabric": {
           "type": "object",
