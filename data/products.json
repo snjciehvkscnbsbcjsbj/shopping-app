@@ -1,0 +1,114 @@
+{
+  "$schema": "./products.schema.json",
+  "version": 1,
+  "updatedAt": "2026-11-21T00:00:00+09:00",
+  "products": [
+    {
+      "id": "sample-top-001",
+      "source": "sample",
+      "naver": {
+        "title": "<b>베이직</b> 오버핏 코튼 반팔 티셔츠 (샘플)",
+        "link": "https://example.com/products/sample-top-001",
+        "image": "https://example.com/images/sample-top-001.jpg",
+        "lprice": "29000",
+        "hprice": "",
+        "mallName": "샘플스토어",
+        "productId": "00000000001",
+        "productType": "1",
+        "brand": "SAMPLE",
+        "maker": "SAMPLE",
+        "category1": "패션의류",
+        "category2": "남성의류",
+        "category3": "티셔츠",
+        "category4": ""
+      },
+      "display": {
+        "name": "베이직 오버핏 코튼 반팔 티셔츠 (샘플)",
+        "brand": "SAMPLE",
+        "price": 29000
+      },
+      "category": "top",
+      "subCategory": "티셔츠",
+      "gender": "unisex",
+      "color": "화이트",
+      "fitType": "semi-over",
+      "fabric": { "composition": "면 100%", "stretch": "low" },
+      "styleTags": ["캐주얼", "미니멀", "데일리"],
+      "sizes": [
+        {
+          "label": "M",
+          "measurements": { "shoulderWidth": 50, "chestHalf": 56, "totalLength": 70, "sleeveLength": 22, "sleeveWidth": 21 },
+          "stock": { "status": "in_stock", "quantity": 12 }
+        },
+        {
+          "label": "L",
+          "measurements": { "shoulderWidth": 52, "chestHalf": 58.5, "totalLength": 72, "sleeveLength": 23, "sleeveWidth": 22 },
+          "stock": { "status": "low", "quantity": 2 }
+        },
+        {
+          "label": "XL",
+          "measurements": { "shoulderWidth": 54, "chestHalf": 61, "totalLength": 74, "sleeveLength": 24, "sleeveWidth": 23 },
+          "stock": { "status": "out_of_stock", "quantity": 0 }
+        }
+      ],
+      "sizeChart": {
+        "source": "manual",
+        "imageUrl": "",
+        "verified": false
+      },
+      "stockCheckedAt": "2026-11-21T00:00:00+09:00",
+      "tryon": {}
+    },
+    {
+      "id": "sample-bottom-001",
+      "source": "sample",
+      "naver": {
+        "title": "와이드 <b>코튼 치노</b> 팬츠 (샘플)",
+        "link": "https://example.com/products/sample-bottom-001",
+        "image": "https://example.com/images/sample-bottom-001.jpg",
+        "lprice": "45000",
+        "hprice": "",
+        "mallName": "샘플스토어",
+        "productId": "00000000002",
+        "productType": "1",
+        "brand": "SAMPLE",
+        "maker": "SAMPLE",
+        "category1": "패션의류",
+        "category2": "남성의류",
+        "category3": "바지",
+        "category4": "면바지"
+      },
+      "display": {
+        "name": "와이드 코튼 치노 팬츠 (샘플)",
+        "brand": "SAMPLE",
+        "price": 45000
+      },
+      "category": "bottom",
+      "subCategory": "치노",
+      "gender": "unisex",
+      "color": "베이지",
+      "fitType": "regular",
+      "fabric": { "composition": "면 98%, 폴리우레탄 2%", "stretch": "medium" },
+      "styleTags": ["캐주얼", "미니멀", "꾸안꾸"],
+      "sizes": [
+        {
+          "label": "30",
+          "measurements": { "waistHalf": 40, "hipHalf": 52, "thighHalf": 33, "rise": 30, "hemHalf": 23, "totalLength": 102 },
+          "stock": { "status": "in_stock", "quantity": 8 }
+        },
+        {
+          "label": "32",
+          "measurements": { "waistHalf": 42, "hipHalf": 54, "thighHalf": 34, "rise": 31, "hemHalf": 24, "totalLength": 103 },
+          "stock": { "status": "unknown", "quantity": null }
+        }
+      ],
+      "sizeChart": {
+        "source": "manual",
+        "imageUrl": "",
+        "verified": false
+      },
+      "stockCheckedAt": "2026-11-21T00:00:00+09:00",
+      "tryon": {}
+    }
+  ]
+}

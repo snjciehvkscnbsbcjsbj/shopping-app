@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "description": "체형 축과 단계, 그리고 (성별 + 키 + 축 단계 조합) → 기본 치수 변환 규칙. 모든 길이 단위는 cm.",
+
+  "measurements": {
+    "shoulderWidth": { "label": "어깨너비", "unit": "cm", "kind": "length", "note": "어깨 끝점 사이 직선 거리" },
+    "chestCirc":     { "label": "가슴둘레", "unit": "cm", "kind": "circumference" },
+    "waistCirc":     { "label": "허리둘레", "unit": "cm", "kind": "circumference" },
+    "armCirc":       { "label": "팔둘레",   "unit": "cm", "kind": "circumference", "note": "위팔 가장 두꺼운 부분" },
+    "armLength":     { "label": "팔길이",   "unit": "cm", "kind": "length", "note": "어깨 끝점 ~ 손목" },
+    "torsoLength":   { "label": "상체길이", "unit": "cm", "kind": "length", "note": "목뒤점(경추) ~ 허리선" },
+    "headRatio":     { "label": "머리 비율", "unit": "ratio", "kind": "ratio", "note": "머리 높이 ÷ 키. 0.133 ≈ 7.5등신" }
+  },
+
+  "height": { "label": "키", "unit": "cm", "min": 140, "max": 200, "step": 1 },
+
+  "genders": {
+    "male": {
+      "label": "남성",
+      "referenceHeight": 174,
+      "defaultHeight": 174,
+      "base": {
+        "shoulderWidth": 45.0,
+        "chestCirc": 96.0,
+        "waistCirc": 82.0,
+        "armCirc": 30.0,
+        "armLength": 59.0,
+        "torsoLength": 47.0,
+        "headRatio": 0.133
+      }
+    },
+    "female": {
+      "label": "여성",
+      "referenceHeight": 161,
+      "defaultHeight": 161,
+      "base": {
+        "shoulderWidth": 38.5,
+        "chestCirc": 84.0,
+        "waistCirc": 70.0,
+        "armCirc": 26.0,
+        "armLength": 54.0,
+        "torsoLength": 41.0,
+        "headRatio": 0.137
+      }
+    }
+  },
+
+  "axes": [
+    {
+      "id": "shoulderFrame",
+      "label": "어깨 골격",
+      "default": "normal",
+      "levels": [
+        { "id": "narrow", "label": "좁음", "delta": { "shoulderWidth": -3.0, "chestCirc": -2.0 } },
+        { "id": "normal", "label": "보통", "delta": {} },
+        { "id": "wide",   "label": "넓음", "delta": { "shoulderWidth": 3.0, "chestCirc": 2.0 } }
+      ]
+    },
+    {
+      "id": "torsoDepth",
+      "label": "몸통 두께",
+      "default": "normal",
+      "levels": [
+        { "id": "thin",   "label": "얇음",   "delta": { "chestCirc": -5.0, "waistCirc": -3.0 } },
+        { "id": "normal", "label": "보통",   "delta": {} },
+        { "id": "thick",  "label": "두꺼움", "delta": { "chestCirc": 6.0, "waistCirc": 4.0 } }
+      ]
+    },
+    {
+      "id": "bodyFat",
+      "label": "체지방",
+      "default": "normal",
+      "levels": [
+        { "id": "lean",   "label": "마름", "delta": { "chestCirc": -3.0, "waistCirc": -6.0, "armCirc": -2.0 } },
+        { "id": "normal", "label": "보통", "delta": {} },
+        { "id": "chubby", "label": "통통", "delta": { "chestCirc": 6.0, "waistCirc": 10.0, "armCirc": 3.0 } }
+      ]
+    },
+    {
+      "id": "muscleMass",
+      "label": "근육량",
+      "default": "normal",
+      "levels": [
+        { "id": "low",      "label": "적음",   "delta": { "shoulderWidth": -1.0, "chestCirc": -2.0, "armCirc": -2.0 } },
+        { "id": "normal",   "label": "보통",   "delta": {} },
+        { "id": "muscular", "label": "근육질", "delta": { "shoulderWidth": 2.0, "chestCirc": 5.0, "armCirc": 4.0 } }
+      ]
+    },
+    {
+      "id": "headSize",
+      "label": "머리 크기",
+      "default": "normal",
+      "levels": [
+        { "id": "small",  "label": "작음", "delta": { "headRatio": -0.008 } },
+        { "id": "normal", "label": "보통", "delta": {} },
+        { "id": "large",  "label": "큼",   "delta": { "headRatio": 0.010 } }
+      ]
+    },
+    {
+      "id": "torsoLength",
+      "label": "상체 길이",
+      "default": "normal",
+      "levels": [
+        { "id": "short",  "label": "짧음", "delta": { "torsoLength": -3.0 } },
+        { "id": "normal", "label": "보통", "delta": {} },
+        { "id": "long",   "label": "김",   "delta": { "torsoLength": 3.0 } }
+      ]
+    }
+  ],
+
+  "rules": {
+    "order": [
+      "1. genders[gender].base 에서 시작",
+      "2. 키 보정: scale = height / referenceHeight. kind별 지수(heightScaleExponent)를 적용해 base × scale^exponent",
+      "3. 선택한 각 축 단계의 delta를 모두 더함 (가산, 순서 무관)",
+      "4. clamp 범위로 자르고 rounding 자리수로 반올림",
+      "5. 결과는 '기본 치수'이며 사용자가 각 값을 직접 수정할 수 있음 (수정값이 최종값)"
+    ],
+    "heightScaleExponent": {
+      "length": 1.0,
+      "circumference": 0.4,
+      "ratio": 0.0
+    },
+    "clamp": {
+      "shoulderWidth": [30, 60],
+      "chestCirc": [65, 140],
+      "waistCirc": [50, 130],
+      "armCirc": [18, 48],
+      "armLength": [45, 72],
+      "torsoLength": [32, 58],
+      "headRatio": [0.115, 0.160]
+    },
+    "rounding": {
+      "shoulderWidth": 1,
+      "chestCirc": 1,
+      "waistCirc": 1,
+      "armCirc": 1,
+      "armLength": 1,
+      "torsoLength": 1,
+      "headRatio": 3
+    }
+  },
+
+  "example": {
+    "input": {
+      "gender": "male",
+      "height": 180,
+      "shoulderFrame": "wide",
+      "torsoDepth": "normal",
+      "bodyFat": "lean",
+      "muscleMass": "muscular",
+      "headSize": "small",
+      "torsoLength": "normal"
+    },
+    "output": {
+      "shoulderWidth": 51.6,
+      "chestCirc": 101.3,
+      "waistCirc": 77.1,
+      "armCirc": 32.4,
+      "armLength": 61.0,
+      "torsoLength": 48.6,
+      "headRatio": 0.125
+    }
+  }
+}
