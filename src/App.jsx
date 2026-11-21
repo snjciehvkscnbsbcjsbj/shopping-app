@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import axesData from '../data/bodyAxes.json';
 import catalog from '../data/products.json';
 import { computeMeasurements, defaultBodyInput, clampMeasurement } from './lib/bodyMeasurements.js';
@@ -8,6 +8,9 @@ import BodyForm from './components/BodyForm.jsx';
 import Mannequin from './components/Mannequin.jsx';
 import FitPanel from './components/FitPanel.jsx';
 import './styles.css';
+
+// three.js는 무거우므로 3D 보기를 처음 열 때 불러옴
+const Mannequin3D = lazy(() => import('./components/Mannequin3D.jsx'));
 
 // 실측(상의 5개 항목)이 있는 상의만 마네킹 착장 대상
 const TOPS = catalog.products.filter(
@@ -26,6 +29,7 @@ export default function App() {
   const [productId, setProductId] = useState(TOPS[0]?.id);
   const [sizeLabel, setSizeLabel] = useState(null); // null이면 추천 사이즈
   const [showFitLabels, setShowFitLabels] = useState(true);
+  const [viewMode, setViewMode] = useState('3d'); // '3d' | '2d'
 
   const height = Number(input.height) || axesData.genders[input.gender].defaultHeight;
   const computed = useMemo(() => computeMeasurements(axesData, { ...input, height }), [input, height]);
@@ -40,6 +44,12 @@ export default function App() {
     return out;
   }, [computed, overrides]);
 
+  // 같은 성별·키의 표준 체형(모든 축 '보통'): 3D 옷의 앞 기장 들림 기준
+  const referenceBody = useMemo(
+    () => computeMeasurements(axesData, { ...defaultBodyInput(axesData, input.gender), height }),
+    [input.gender, height],
+  );
+
   const product = TOPS.find((p) => p.id === productId);
   const recommended = useMemo(() => (product ? recommendSize(body, product) : null), [body, product]);
   const activeSize = sizeLabel ?? recommended ?? product?.sizes[0]?.label;
@@ -47,6 +57,11 @@ export default function App() {
   const fit = useMemo(
     () => (garment && 'chestHalf' in garment ? predictFit(body, garment, { stretch: product.fabric?.stretch }) : null),
     [body, garment, product],
+  );
+
+  const shape = useMemo(
+    () => ({ gender: input.gender, bodyFat: input.bodyFat, torsoDepth: input.torsoDepth, muscleMass: input.muscleMass }),
+    [input.gender, input.bodyFat, input.torsoDepth, input.muscleMass],
   );
 
   const handleInputChange = (next) => {
@@ -80,21 +95,40 @@ export default function App() {
 
       <main className="layout">
         <section className="stage">
-          <Mannequin
-            body={body}
-            height={height}
-            shape={{
-              gender: input.gender,
-              bodyFat: input.bodyFat,
-              torsoDepth: input.torsoDepth,
-              muscleMass: input.muscleMass,
-            }}
-            garment={tab === 'fit' ? garment : null}
-            structure={product?.shoulderStructure ?? 'soft'}
-            color={garmentColor(product)}
-            fit={tab === 'fit' ? fit : null}
-            showFitLabels={showFitLabels}
-          />
+          <div className="view-mode" role="tablist" aria-label="마네킹 보기">
+            <button type="button" role="tab" aria-selected={viewMode === '3d'} className={viewMode === '3d' ? 'on' : ''} onClick={() => setViewMode('3d')}>
+              3D 회전 보기
+            </button>
+            <button type="button" role="tab" aria-selected={viewMode === '2d'} className={viewMode === '2d' ? 'on' : ''} onClick={() => setViewMode('2d')}>
+              2D 정면 보기
+            </button>
+          </div>
+          {viewMode === '3d' ? (
+            <Suspense fallback={<div className="mannequin3d loading">3D 마네킹 불러오는 중…</div>}>
+              <Mannequin3D
+                body={body}
+                height={height}
+                shape={shape}
+                referenceBody={referenceBody}
+                garment={tab === 'fit' ? garment : null}
+                structure={product?.shoulderStructure ?? 'soft'}
+                color={garmentColor(product)}
+                fit={tab === 'fit' ? fit : null}
+                showFitLabels={showFitLabels}
+              />
+            </Suspense>
+          ) : (
+            <Mannequin
+              body={body}
+              height={height}
+              shape={shape}
+              garment={tab === 'fit' ? garment : null}
+              structure={product?.shoulderStructure ?? 'soft'}
+              color={garmentColor(product)}
+              fit={tab === 'fit' ? fit : null}
+              showFitLabels={showFitLabels}
+            />
+          )}
         </section>
 
         <section className="panel">

@@ -1,0 +1,305 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls, Environment, Lightformer, ContactShadows, Html } from '@react-three/drei';
+import * as THREE from 'three';
+import { useMeshWorker } from './useMeshWorker.js';
+import { shade, isLight } from '../lib/colors.js';
+
+const CM = 0.01; // 메시는 cm, 화면은 m
+const VIEWS = [
+  { id: 'front', label: '정면', azimuth: 0 },
+  { id: 'q45', label: '45°', azimuth: Math.PI / 4 },
+  { id: 'side', label: '측면', azimuth: Math.PI / 2 },
+  { id: 'back', label: '후면', azimuth: Math.PI },
+];
+const BACKGROUNDS = { dark: '#18191c', light: '#eceef1' };
+
+function toGeometry(mesh, color) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3));
+  g.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
+  if (mesh.shade && color) {
+    // 주름 골짜기 음영: 꼭짓점 색(흰색 × shade)을 재질 색에 곱함
+    const c = new Float32Array(mesh.shade.length * 3);
+    for (let i = 0; i < mesh.shade.length; i++) c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = mesh.shade[i];
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  }
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** 직전 체형 실루엣: 가장자리(빗각)일수록 진해지는 반투명 셰이더. 항상 위에 그려 몸 안쪽에 있어도 보임 */
+function makeGhostMaterial(color) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) } },
+    vertexShader: /* glsl */ `
+      varying vec3 vN; varying vec3 vV;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; varying vec3 vN; varying vec3 vV;
+      void main() {
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        float a = 0.03 + 0.92 * pow(f, 2.6);
+        gl_FragColor = vec4(uColor, a);
+      }`,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
+/** 정면/측면/후면/45° 버튼: 카메라를 목표 방위각으로 부드럽게 돌림 */
+function CameraRig({ controlsRef, targetAzimuth, onArrive, target }) {
+  const { camera } = useThree();
+  useFrame((_, dt) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    controls.target.set(...target);
+    if (targetAzimuth == null) return;
+    const offset = camera.position.clone().sub(controls.target);
+    const sph = new THREE.Spherical().setFromVector3(offset);
+    let diff = targetAzimuth - sph.theta;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const step = diff * Math.min(1, dt * 7);
+    if (Math.abs(diff) < 0.002) {
+      sph.theta = targetAzimuth;
+      onArrive();
+    } else sph.theta += step;
+    // 옆에서 볼 때 위아래 각도는 수평 쪽으로 살짝 맞춤
+    sph.phi += (Math.PI / 2 - 0.06 - sph.phi) * Math.min(1, dt * 4);
+    camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));
+    controls.update();
+  });
+  return null;
+}
+
+/**
+ * 3D 위치에 붙는 핏 라벨. 상자는 화면에서 몸 바깥쪽으로 펼침:
+ * 회전해서 기준점이 몸 중심선의 왼쪽에 보이면 왼쪽, 오른쪽이면 오른쪽(뒤에서 봐도 겹치지 않게)
+ */
+function FitTag({ label }) {
+  const p = label.position.map((v) => v * CM);
+  const [side, setSide] = useState(label.side);
+  const [behind, setBehind] = useState(false);
+  const { camera } = useThree();
+  const tmp = useMemo(() => ({ a: new THREE.Vector3(), c: new THREE.Vector3() }), []);
+  useFrame(() => {
+    // 카메라 반대편(몸 뒤쪽)에 있는 기준점의 라벨은 흐리게
+    const hx = p[0], hz = p[2];
+    const hl = Math.hypot(hx, hz) || 1;
+    const cl = Math.hypot(camera.position.x, camera.position.z) || 1;
+    const isBehind = (hx * camera.position.x + hz * camera.position.z) / (hl * cl) < -0.25;
+    if (isBehind !== behind) setBehind(isBehind);
+    if (label.side === 0) return;
+    const ax = tmp.a.set(p[0], p[1], p[2]).project(camera).x;
+    const cx = tmp.c.set(0, p[1], 0).project(camera).x;
+    const next = Math.abs(ax - cx) < 0.004 ? side : ax > cx ? 1 : -1;
+    if (next !== side) setSide(next);
+  });
+  return (
+    <Html position={p} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
+      <div className={`tag3d ${label.status} side${side}${behind ? ' behind' : ''}`}>
+        <i className="dot" />
+        <span>{label.text}</span>
+      </div>
+    </Html>
+  );
+}
+
+/**
+ * 360° 회전 3D 마네킹. 몸·옷 메시는 Web Worker에서 SDF → Surface Nets로 만들고 여기서는 그리기만 함.
+ */
+export default function Mannequin3D({
+  body,
+  height,
+  shape,
+  referenceBody,
+  garment,
+  structure = 'soft',
+  color,
+  fit,
+  showFitLabels = true,
+}) {
+  const [view, setView] = useState('front');
+  const [targetAzimuth, setTargetAzimuth] = useState(null);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [bg, setBg] = useState('dark');
+  const [compare, setCompare] = useState(false);
+  const controlsRef = useRef(null);
+
+  const shapeObj = { gender: shape.gender, bodyFat: shape.bodyFat, torsoDepth: shape.torsoDepth, muscleMass: shape.muscleMass };
+  const bodyKey = JSON.stringify([body, height, shapeObj]);
+  const bodyPayload = useMemo(() => ({ body, height, shape: shapeObj }), [bodyKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bodyRes = useMeshWorker('body', bodyPayload, bodyKey);
+
+  const garmentKey = garment ? JSON.stringify([bodyKey, garment, structure, fit?.parts?.map((p) => [p.status, p.severity, p.tag]), referenceBody]) : 'none';
+  const garmentPayload = useMemo(
+    () => (garment ? { body, height, shape: shapeObj, garment, structure, fit: fit ? { parts: fit.parts } : null, referenceBody } : null),
+    [garmentKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const garmentRes = useMeshWorker('garment', garmentPayload, garmentKey);
+
+  const bodyGeom = useMemo(() => (bodyRes.result ? toGeometry(bodyRes.result.mesh) : null), [bodyRes.result]);
+  const garmentGeom = useMemo(() => (garmentRes.result ? toGeometry(garmentRes.result.mesh, color) : null), [garmentRes.result, color]);
+
+  // 직전 체형: 몸 메시가 새로 바뀔 때 이전 것을 보관(그보다 오래된 것은 GPU 메모리에서 해제)
+  const [prevGeom, setPrevGeom] = useState(null);
+  const lastGeomRef = useRef(null);
+  useEffect(() => {
+    if (!bodyGeom) return;
+    const last = lastGeomRef.current;
+    if (last && last !== bodyGeom) {
+      setPrevGeom((old) => {
+        if (old && old !== last) old.dispose();
+        return last;
+      });
+    }
+    lastGeomRef.current = bodyGeom;
+  }, [bodyGeom]);
+  useEffect(() => () => garmentGeom?.dispose(), [garmentGeom]);
+
+  // 흰색·아이보리 같은 밝은 옷을 입히면 마네킹을 따뜻한 회베이지로 낮춰 옷 실루엣이 드러나게(2D와 같은 방식)
+  const lightCloth = !!garment && isLight(color ?? '#9ca1a8');
+  const bodyMat = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: lightCloth ? '#bdb5a9' : '#f6f6f4',
+        roughness: 0.3,
+        metalness: 0,
+        clearcoat: 1,
+        clearcoatRoughness: 0.07,
+        envMapIntensity: 1.35,
+      }),
+    [lightCloth],
+  );
+  // 천: 거친 면 + sheen(결 방향 반사광). 어두운 천은 sheen을 밝게 해야 주름·형태가 보임
+  const darkCloth = !isLight(color ?? '#9ca1a8') && new THREE.Color(color ?? '#9ca1a8').getHSL({}).l < 0.25;
+  const clothMat = useMemo(
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: color ?? '#9ca1a8',
+        roughness: darkCloth ? 0.78 : 0.9,
+        metalness: 0,
+        sheen: 1,
+        sheenRoughness: darkCloth ? 0.45 : 0.7,
+        sheenColor: new THREE.Color(shade(color ?? '#9ca1a8', darkCloth ? 0.55 : 0.35)),
+        side: THREE.DoubleSide,
+        vertexColors: true,
+        envMapIntensity: darkCloth ? 1.0 : 0.55,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    [color, darkCloth],
+  );
+  const ghostMat = useMemo(() => makeGhostMaterial(bg === 'dark' ? '#ff9a4d' : '#e8590c'), [bg]);
+
+  const targetY = height * 0.52 * CM;
+  const target = [0, targetY, 0];
+  const labels = showFitLabels && garment ? garmentRes.result?.meta?.labels ?? [] : [];
+  const busy = bodyRes.busy || garmentRes.busy;
+  const lift = garment ? garmentRes.result?.meta?.frontLift : null;
+
+  const goView = (v) => {
+    setView(v.id);
+    setAutoRotate(false);
+    setTargetAzimuth(v.azimuth);
+  };
+
+  return (
+    <figure className={`mannequin3d bg-${bg}`}>
+      <div className="canvas-wrap">
+        <Canvas
+          shadows={false}
+          dpr={[1, 2]}
+          camera={{ position: [0, targetY + 0.15, 4.4], fov: 28, near: 0.05, far: 50 }}
+          gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.0, outputColorSpace: THREE.SRGBColorSpace }}
+        >
+          <color attach="background" args={[BACKGROUNDS[bg]]} />
+          <ambientLight intensity={0.18} />
+          <directionalLight position={[2.4, 4, 3.2]} intensity={1.25} />
+          <directionalLight position={[-3, 2.2, 1.5]} intensity={0.35} />
+          <directionalLight position={[0, 2.5, -4]} intensity={0.55} />
+          <Environment resolution={256} frames={1}>
+            {/* 스튜디오 소프트박스: 유광 표면에 길쭉한 하이라이트가 비치게 */}
+            <Lightformer form="rect" intensity={2.2} position={[0, 4, 1]} scale={[4, 2.5, 1]} rotation-x={Math.PI / 2} />
+            <Lightformer form="rect" intensity={1.6} position={[-3, 1.5, 2]} scale={[0.6, 4, 1]} rotation-y={Math.PI / 3} />
+            <Lightformer form="rect" intensity={1.6} position={[3, 1.5, 2]} scale={[0.6, 4, 1]} rotation-y={-Math.PI / 3} />
+            <Lightformer form="rect" intensity={0.9} position={[0, 1.5, -4]} scale={[3, 3, 1]} />
+            <Lightformer form="ring" intensity={0.6} position={[0, -2, 2]} scale={2} rotation-x={-Math.PI / 2} color="#cfd6e0" />
+          </Environment>
+
+          <group scale={CM}>
+            {bodyGeom && <mesh geometry={bodyGeom} material={bodyMat} />}
+            {garmentGeom && <mesh geometry={garmentGeom} material={clothMat} renderOrder={1} />}
+            {compare && prevGeom && <mesh geometry={prevGeom} material={ghostMat} renderOrder={10} />}
+          </group>
+          {labels.map((l) => (
+            <FitTag key={l.part} label={l} />
+          ))}
+
+          <ContactShadows position={[0, 0.001, 0]} opacity={bg === 'dark' ? 0.75 : 0.45} scale={2.6} blur={2.2} far={1.4} resolution={512} color="#000" />
+          <OrbitControls
+            ref={controlsRef}
+            makeDefault
+            enablePan={false}
+            target={target}
+            minPolarAngle={Math.PI / 2 - 0.5}
+            maxPolarAngle={Math.PI / 2 + 0.16}
+            minDistance={1.3}
+            maxDistance={6.5}
+            autoRotate={autoRotate}
+            autoRotateSpeed={2.2}
+            onStart={() => setTargetAzimuth(null)}
+          />
+          <CameraRig controlsRef={controlsRef} targetAzimuth={targetAzimuth} target={target} onArrive={() => setTargetAzimuth(null)} />
+        </Canvas>
+
+        <div className="viewer-top">
+          <div className="seg" role="group" aria-label="보기 방향">
+            {VIEWS.map((v) => (
+              <button key={v.id} type="button" className={view === v.id ? 'on' : ''} onClick={() => goView(v)}>
+                {v.label}
+              </button>
+            ))}
+          </div>
+          <div className="seg">
+            <button type="button" className={autoRotate ? 'on' : ''} onClick={() => setAutoRotate((a) => !a)} aria-pressed={autoRotate}>
+              자동 회전
+            </button>
+            <button
+              type="button"
+              className={compare ? 'on' : ''}
+              onClick={() => setCompare((c) => !c)}
+              aria-pressed={compare}
+              title="체형을 바꾸면 직전 체형을 반투명 실루엣으로 겹쳐 보여줘요"
+            >
+              체형 비교
+            </button>
+            <button type="button" onClick={() => setBg((b) => (b === 'dark' ? 'light' : 'dark'))} title="배경 바꾸기">
+              {bg === 'dark' ? '밝은 배경' : '어두운 배경'}
+            </button>
+          </div>
+        </div>
+
+        <div className="viewer-bottom">
+          <span>
+            가슴 두께 <b>{body.chestDepth}cm</b> · 배 두께 <b>{body.bellyDepth}cm</b>
+          </span>
+          {showFitLabels && lift >= 1.5 && <span className="lift">앞 기장 들림 +{lift}cm</span>}
+          {compare && <span className="ghost-note">{prevGeom ? '주황 윤곽 = 직전 체형' : '체형을 바꾸면 직전 체형이 겹쳐 보여요'}</span>}
+          <span className="status">
+            {busy ? '모양 계산 중…' : bodyRes.result ? `생성 ${Math.round(Math.max(bodyRes.result.ms, garmentRes.result?.ms ?? 0))}ms` : ''}
+          </span>
+        </div>
+        {(bodyRes.error || garmentRes.error) && <p className="viewer-error">3D 모양을 만들지 못했어요. 2D 정면 보기로 확인해 주세요.</p>}
+      </div>
+    </figure>
+  );
+}

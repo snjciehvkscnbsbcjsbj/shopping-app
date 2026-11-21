@@ -32,7 +32,7 @@ header h1 { font-size: 20px; margin: 0; }
 .layout { display: grid; grid-template-columns: minmax(320px, 1.35fr) minmax(320px, 1fr); gap: 24px; margin-top: 16px; }
 @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
 
-.mannequin { margin: 0; position: sticky; top: 16px; }
+.mannequin { margin: 0; }
 .mannequin svg { display: block; width: 100%; height: auto; max-height: 86vh; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
 .mannequin .body > * { fill: var(--skin); stroke: var(--skin-line); stroke-width: 0.4; }
 .mannequin .garment polygon { stroke: var(--garment-line); stroke-width: 0.4; stroke-linejoin: round; }
@@ -81,3 +81,53 @@ button.link { border: 0; background: none; color: #2563eb; cursor: pointer; font
 .note { font-size: 12px; color: var(--muted); }
 .toggle { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; cursor: pointer; }
 .toggle small { color: var(--muted); }
+
+/* ── 보기 전환 + 3D 마네킹 ── */
+.stage { position: sticky; top: 16px; align-self: start; }
+.view-mode { display: flex; gap: 4px; margin-bottom: 8px; }
+.view-mode button { border: 1px solid var(--line); background: #fff; padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14px; }
+.view-mode button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.mannequin { position: static; }
+
+.mannequin3d { margin: 0; }
+.mannequin3d.loading { height: min(86vh, 860px); display: grid; place-items: center; background: #18191c; color: #c9cdd3; border-radius: 8px; }
+.mannequin3d .canvas-wrap { position: relative; height: min(86vh, 860px); min-height: 520px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.mannequin3d .canvas-wrap canvas { touch-action: none; }
+.viewer-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+.viewer-top .seg { display: flex; gap: 2px; padding: 3px; border-radius: 8px; pointer-events: auto; }
+.viewer-top button { border: 0; background: transparent; padding: 6px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; }
+.bg-dark .viewer-top .seg { background: rgba(40, 42, 47, 0.82); }
+.bg-dark .viewer-top button { color: #d7dae0; }
+.bg-dark .viewer-top button.on { background: #f3f4f6; color: #111827; }
+.bg-light .viewer-top .seg { background: rgba(255, 255, 255, 0.88); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+.bg-light .viewer-top button { color: #374151; }
+.bg-light .viewer-top button.on { background: #111827; color: #fff; }
+.viewer-bottom { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 12.5px; pointer-events: none; }
+.viewer-bottom > span { padding: 4px 8px; border-radius: 6px; }
+.bg-dark .viewer-bottom > span { background: rgba(40, 42, 47, 0.82); color: #d7dae0; }
+.bg-light .viewer-bottom > span { background: rgba(255, 255, 255, 0.88); color: #374151; }
+.viewer-bottom .status { margin-left: auto; opacity: 0.8; }
+.viewer-bottom .lift { color: #b45309 !important; font-weight: 600; background: #fff7ed !important; }
+.viewer-bottom .ghost-note { color: #ea580c !important; }
+.viewer-error { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff; padding: 10px 14px; border-radius: 8px; }
+
+/* 3D 핏 라벨: 점이 3D 위치에 붙고 상자는 옆으로 */
+.tag3d { position: absolute; left: 0; top: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: opacity 0.2s; }
+.tag3d.behind { opacity: 0.28; }
+.tag3d .dot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.tag3d span { position: absolute; top: 0; transform: translateY(-50%); padding: 3px 8px; border-radius: 10px; border: 1.5px solid; }
+.tag3d.side1 span { left: 30px; }
+.tag3d.side-1 span { right: 30px; }
+.tag3d.side0 span { left: 0; top: 22px; transform: translateX(-50%); }
+.tag3d::before { content: ''; position: absolute; top: 0; height: 1.5px; width: 26px; }
+.tag3d.side1::before { left: 0; }
+.tag3d.side-1::before { right: 0; }
+.tag3d.side0::before { left: 0; width: 1.5px; height: 18px; transform: translateX(-50%); }
+.tag3d.tight span { background: #fdecec; border-color: #e5484d; color: #b42318; }
+.tag3d.tight .dot, .tag3d.tight::before { background: #e5484d; }
+.tag3d.loose span { background: #e8f0fe; border-color: #3b82f6; color: #1d4ed8; }
+.tag3d.loose .dot, .tag3d.loose::before { background: #3b82f6; }
+.tag3d.fit span { background: #f2f3f5; border-color: #9ca3af; color: #4b5563; }
+.tag3d.fit .dot, .tag3d.fit::before { background: #9ca3af; }
+.tag3d.lift span { background: #fff7ed; border-color: #f59e0b; color: #b45309; }
+.tag3d.lift .dot, .tag3d.lift::before { background: #f59e0b; }

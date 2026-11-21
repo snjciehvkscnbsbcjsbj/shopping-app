@@ -8,6 +8,8 @@ export const MEASUREMENT_KEYS = [
   'armCirc',
   'armLength',
   'torsoLength',
+  'chestDepth',
+  'bellyDepth',
   'headRatio',
 ];
 
@@ -31,7 +33,7 @@ export function clampMeasurement(axesData, key, value) {
 /**
  * @param {object} axesData  data/bodyAxes.json
  * @param {object} input     { gender, height, shoulderFrame, torsoDepth, bodyFat, muscleMass, headSize, torsoLength }
- * @returns {object}         { shoulderWidth, chestCirc, waistCirc, armCirc, armLength, torsoLength, headRatio }
+ * @returns {object}         { shoulderWidth, chestCirc, waistCirc, armCirc, armLength, torsoLength, chestDepth, bellyDepth, headRatio }
  */
 export function computeMeasurements(axesData, input) {
   const gender = axesData.genders[input.gender];
