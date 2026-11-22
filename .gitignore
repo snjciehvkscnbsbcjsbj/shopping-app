@@ -11,6 +11,9 @@ dist/
 dist-ssr/
 .vercel/
 
+# 상품 등록·실측표 AI 읽기 캐시
+.cache/
+
 # 테스트 스크립트 산출물 (fal.ai 결과 이미지 등)
 output/
 

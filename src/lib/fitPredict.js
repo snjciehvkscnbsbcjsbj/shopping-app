@@ -175,10 +175,17 @@ function summarize(parts) {
   return `${loose}에 여유가 있어요.`;
 }
 
-/** 상품의 모든 사이즈에 대해 판정. 실측이 없는 사이즈는 건너뜀 */
+const TOP_KEYS = ['shoulderWidth', 'chestHalf', 'totalLength', 'sleeveLength', 'sleeveWidth'];
+
+/** 사이즈 실측이 핏 예측에 필요한 다섯 항목을 모두 갖췄는지 */
+export function hasTopMeasurements(m) {
+  return Boolean(m) && TOP_KEYS.every((k) => typeof m[k] === 'number' && Number.isFinite(m[k]));
+}
+
+/** 상품의 모든 사이즈에 대해 판정. 실측이 없거나 덜 채워진 사이즈는 건너뜀 */
 export function predictAllSizes(body, product) {
   return product.sizes
-    .filter((s) => s.measurements && 'chestHalf' in s.measurements)
+    .filter((s) => hasTopMeasurements(s.measurements))
     .map((s) => ({ size: s.label, stock: s.stock, ...predictFit(body, s.measurements, { stretch: product.fabric?.stretch }) }));
 }
 

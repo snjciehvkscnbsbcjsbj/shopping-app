@@ -2,31 +2,37 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import axesData from '../data/bodyAxes.json';
 import catalog from '../data/products.json';
 import { computeMeasurements, defaultBodyInput, clampMeasurement } from './lib/bodyMeasurements.js';
-import { predictFit, recommendSize } from './lib/fitPredict.js';
+import { predictFit, recommendSize, hasTopMeasurements } from './lib/fitPredict.js';
 import { garmentColor } from './lib/colors.js';
 import BodyForm from './components/BodyForm.jsx';
 import Mannequin from './components/Mannequin.jsx';
 import FitPanel from './components/FitPanel.jsx';
+import RegisterPanel from './components/RegisterPanel.jsx';
+import { isTopLike, hasFitMeasurements } from './lib/catalog.js';
+import { IMPORT_QUERY } from './lib/productImport/bookmarklet.js';
 import './styles.css';
 
 // three.js는 무거우므로 3D 보기를 처음 열 때 불러옴
 const Mannequin3D = lazy(() => import('./components/Mannequin3D.jsx'));
 
-// 실측(상의 5개 항목)이 있는 상의만 마네킹 착장 대상
-const TOPS = catalog.products.filter(
-  (p) => ['top', 'outer'].includes(p.category) && p.sizes.some((s) => s.measurements && 'chestHalf' in s.measurements),
-);
+// 상의 목록. 실측(상의 5개 항목)이 있는 상의만 핏 예측·마네킹 착장 대상, 나머지는 '실측 정보 없음'
+const TOPS = catalog.products.filter(isTopLike);
+const FIT_TOPS = TOPS.filter(hasFitMeasurements);
 
 const TABS = [
   { id: 'body', label: '체형 선택' },
   { id: 'fit', label: '핏 예측' },
+  { id: 'register', label: '상품 등록' },
 ];
 
+// 북마클릿이 연 창이면 상품 등록 탭으로 시작
+const initialTab = () => (typeof window !== 'undefined' && window.location.search.includes(IMPORT_QUERY) ? 'register' : 'body');
+
 export default function App() {
-  const [tab, setTab] = useState('body');
+  const [tab, setTab] = useState(initialTab);
   const [input, setInput] = useState(() => defaultBodyInput(axesData));
   const [overrides, setOverrides] = useState({}); // { key: 사용자가 입력한 문자열 }
-  const [productId, setProductId] = useState(TOPS[0]?.id);
+  const [productId, setProductId] = useState(FIT_TOPS[0]?.id);
   const [sizeLabel, setSizeLabel] = useState(null); // null이면 추천 사이즈
   const [showFitLabels, setShowFitLabels] = useState(true);
   const [viewMode, setViewMode] = useState('3d'); // '3d' | '2d'
@@ -51,9 +57,11 @@ export default function App() {
   );
 
   const product = TOPS.find((p) => p.id === productId);
-  const recommended = useMemo(() => (product ? recommendSize(body, product) : null), [body, product]);
+  const fitReady = hasFitMeasurements(product);
+  const recommended = useMemo(() => (fitReady ? recommendSize(body, product) : null), [body, product, fitReady]);
   const activeSize = sizeLabel ?? recommended ?? product?.sizes[0]?.label;
-  const garment = product?.sizes.find((s) => s.label === activeSize)?.measurements;
+  const activeMeasurements = fitReady ? product.sizes.find((s) => s.label === activeSize)?.measurements : undefined;
+  const garment = hasTopMeasurements(activeMeasurements) ? activeMeasurements : undefined;
   const fit = useMemo(
     () => (garment && 'chestHalf' in garment ? predictFit(body, garment, { stretch: product.fabric?.stretch }) : null),
     [body, garment, product],
@@ -143,6 +151,7 @@ export default function App() {
               onResetOverrides={() => setOverrides({})}
             />
           )}
+          {tab === 'register' && <RegisterPanel catalog={catalog} />}
           {tab === 'fit' && (
             <FitPanel
               tops={TOPS}

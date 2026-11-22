@@ -8,11 +8,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "dev:api": "vercel dev",
     "build": "vite build",
     "preview": "vite preview",
     "test:tryon": "node scripts/testTryon.js",
-    "test": "node --test \"src/lib/**/*.test.js\""
+    "test": "node --test \"src/lib/**/*.test.js\"",
+    "read:charts": "node scripts/readSizeCharts.js"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",

@@ -1,3 +1,5 @@
+import { productName, productLink, hasFitMeasurements } from '../lib/catalog.js';
+
 const STOCK_LABEL = { in_stock: '재고 있음', low: '품절 임박', out_of_stock: '품절', unknown: '재고 확인 필요' };
 
 /** 상의 선택 + 사이즈 선택 + 부위별 핏 예측 문장 */
@@ -20,8 +22,9 @@ export default function FitPanel({
         상의
         <select value={product?.id ?? ''} onChange={(e) => onProductChange(e.target.value)}>
           {tops.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.display?.name ?? p.naver.title.replace(/<[^>]+>/g, '')}
+            <option key={p.id} value={p.id} disabled={!hasFitMeasurements(p)}>
+              {productName(p)}
+              {hasFitMeasurements(p) ? '' : ' — 실측 정보 없음'}
             </option>
           ))}
         </select>
@@ -51,7 +54,9 @@ export default function FitPanel({
             핏 표시 <small>(마네킹 옆 부위별 라벨)</small>
           </label>
 
-          {size?.measurements && (
+          {!hasFitMeasurements(product) && <p className="note">실측 정보 없음 — 핏 예측 대상이 아닙니다.</p>}
+
+          {hasFitMeasurements(product) && size?.measurements && (
             <p className="garment-spec">
               실측 — 어깨 {size.measurements.shoulderWidth} · 가슴단면 {size.measurements.chestHalf} · 총장{' '}
               {size.measurements.totalLength} · 소매 {size.measurements.sleeveLength} · 소매통 {size.measurements.sleeveWidth} (cm)
@@ -76,7 +81,7 @@ export default function FitPanel({
 
           <p className="note">
             재고는 {product.stockCheckedAt?.slice(0, 10) ?? '-'} 기준입니다. 최신 재고는{' '}
-            <a href={product.naver.link} target="_blank" rel="noreferrer">
+            <a href={productLink(product)} target="_blank" rel="noreferrer">
               구매 링크
             </a>
             에서 확인하세요.

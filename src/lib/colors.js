@@ -29,7 +29,12 @@ export function garmentColor(product) {
   return NAMED[name] ?? DEFAULT_GARMENT_COLOR;
 }
 
-const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** 색 이름 → hex (모르는 이름이면 빈 문자열). 상품 등록 시 colorHex 초기값 */
+export function colorHexOf(name) {
+  return NAMED[String(name ?? '').replace(/\s/g, '').toLowerCase()] ?? '';
+}
+
+const toRgb =(hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const toHex = (rgb) => `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`;
 
 /** amount > 0 이면 흰색 쪽으로, < 0 이면 검정 쪽으로 섞음 (-1 ~ 1) */
