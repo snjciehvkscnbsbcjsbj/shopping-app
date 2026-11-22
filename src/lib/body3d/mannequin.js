@@ -82,7 +82,29 @@ export function prepareModel(raw) {
     front = next;
   }
   const junction = Float32Array.from(hops, (h) => (h > 6 ? 0 : 1 - smoothstep(2, 6.5, h)));
+  // torso_deep이 높이별로 등 표면을 뒤로 민 양(cm, 1cm 칸). 이만큼 몸통을 앞으로 옮기면 척추는 그대로, 늘어난 두께는 가슴·배 앞으로
+  const base = raw.base;
+  const NBIN = 260, minZ = new Float32Array(NBIN).fill(Infinity);
+  for (let i = 0; i < n; i++) {
+    if (raw.seg[i]) continue;
+    const b = Math.floor(base[i * 3 + 1]);
+    if (b >= 0 && b < NBIN) minZ[b] = Math.min(minZ[b], base[i * 3 + 2]);
+  }
+  const backDzOf = (T) => {
+    const backDz = new Float32Array(NBIN), cnt = new Float32Array(NBIN);
+    for (let i = 0; i < n; i++) {
+      if (raw.seg[i]) continue;
+      const b = Math.floor(base[i * 3 + 1]);
+      if (b < 0 || b >= NBIN || base[i * 3 + 2] > minZ[b] + 2) continue;
+      backDz[b] += T[i * 3 + 2];
+      cnt[b]++;
+    }
+    for (let b = 0; b < NBIN; b++) backDz[b] = cnt[b] ? backDz[b] / cnt[b] : 0;
+    return backDz;
+  };
   return {
+    deepBackDz: backDzOf(raw.targets.torso_deep),
+    fatBackDz: backDzOf(raw.targets.weight_high),
     nbStart,
     nbList,
     junction,
@@ -190,8 +212,20 @@ export function armAxis(model, P, sp, armR) {
   const axis = [{ p: J, r: armR }];
   for (let k = 0; k < pts.length; k++) {
     const prev = k ? pts[k - 1].c : J, next = pts[Math.min(pts.length - 1, k + 1)].c;
-    // 반지름: 수직면 줄자 둘레 / 2π(타원 팔의 평균 반지름) × 1.08(긴 쪽 여유)
-    const r = (ringGirth(P, pts[k].v, pts[k].c, [next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]]) / (2 * Math.PI)) * 1.08;
+    // 반지름: 수직면 줄자 둘레 / 2π(평균)와, 축에서 표면까지 거리의 90% 분위수(타원 팔의 긴 쪽) 중 큰 값.
+    // 최댓값을 쓰지 않는 건 팔꿈치 근처 고리가 비스듬해 튀는 정점이 있어서
+    const dir = [next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]];
+    const dl = Math.hypot(...dir) || 1;
+    const u = dir.map((v) => v / dl);
+    const ds = [];
+    for (const i of pts[k].v) {
+      const q = [P[i * 3] - pts[k].c[0], P[i * 3 + 1] - pts[k].c[1], P[i * 3 + 2] - pts[k].c[2]];
+      const along = q[0] * u[0] + q[1] * u[1] + q[2] * u[2];
+      ds.push(Math.sqrt(Math.max(0, q[0] ** 2 + q[1] ** 2 + q[2] ** 2 - along * along)));
+    }
+    ds.sort((x, y) => x - y);
+    const p90 = ds[Math.min(ds.length - 1, Math.floor(ds.length * 0.9))];
+    const r = Math.max((ringGirth(P, pts[k].v, pts[k].c, dir) / (2 * Math.PI)) * 1.04, p90);
     axis.push({ p: pts[k].c, r, d: pts[k].d, wrist: Math.abs(pts[k].d - model.wristD) < 1.3 });
   }
   // 누적 길이
@@ -336,6 +370,23 @@ export function deform(model, prm) {
   }
   const L = landmarks(model, P);
   const s0 = L.H / 165; // 몸 크기 기준(띠 폭 등)
+
+  // ①-b 몸통 두께는 앞으로: torso_deep이 등을 뒤로 민 만큼 엉덩이 위 ~ 목 아래 몸통(과 팔)을 앞으로 옮김
+  //     (흉곽이 발달하면 척추는 그대로 가슴·배가 앞으로 나옴 → 옆모습·앞 기장 들림에 드러남)
+  //     체지방(통통)도 배 높이에서는 같은 방식(뱃살은 앞으로)
+  if (w.torso_deep || w.weight_high) {
+    const band = (y) => smoothstep(L.crotch, L.waist, y) * (1 - smoothstep(L.armpit, L.neckBase, y));
+    const fatBand = (y) => smoothstep(L.crotch, L.belly, y) * (1 - smoothstep(L.waistGirth, L.chest, y));
+    const shiftAt = (y) => {
+      const b = clamp(Math.floor(y), 0, model.deepBackDz.length - 1);
+      return -w.torso_deep * model.deepBackDz[b] * band(y) - w.weight_high * model.fatBackDz[b] * fatBand(y);
+    };
+    const armShiftZ = shiftAt(L.armpit - 2);
+    for (let i = 0; i < n; i++) {
+      const wa = seg[i] ? armW[i] : 0;
+      P[i * 3 + 2] += (1 - wa) * shiftAt(P[i * 3 + 1]) + wa * armShiftZ;
+    }
+  }
   const lm = model.lm;
 
   // ② 치수 맞춤 보정: 가슴·허리 높이 띠의 가로(x)/앞뒤(z) 배율, 어깨 넓힘(어깨 모서리만 바깥으로 + 팔 이동), 팔 굵기

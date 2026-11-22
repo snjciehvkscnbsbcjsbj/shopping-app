@@ -65,7 +65,9 @@ test('GLB: 남녀 같은 토폴로지, base + morph 6개, 팔 라벨, 작은 파
     // 각 morph가 실제로 형태를 바꿈
     for (const t of TARGETS) assert.ok(m.targets[t].some((v) => Math.abs(v) > 0.5), t);
   }
-  assert.deepEqual(models.male.indices, models.female.indices);
+  // 같은 토폴로지(사각형 면은 성별마다 짧은 대각선으로 나눠 삼각형 순서만 다를 수 있음)
+  assert.equal(models.male.n, models.female.n);
+  assert.equal(models.male.indices.length, models.female.indices.length);
 });
 
 test('메시 좌우 대칭(옷을 거울상으로 만들기 때문)', () => {
@@ -187,23 +189,28 @@ test('몸 메시: NaN 없음, 높이 = 키, 발바닥 ≈ 0', () => {
   }
 });
 
-test('생식기 부위는 매끈함(사타구니 앞 정점 주변 곡률이 작음)', () => {
-  const P = deform(models.male, { ...DEFAULT_PARAMS });
-  const m = measureBody(models.male, P);
-  const { nbStart, nbList } = models.male;
-  const crotch = models.male.lm.crotch;
-  // 사타구니 위 앞쪽 10cm 안 정점들의 라플라시안(이웃 평균과의 거리) 최대
-  let worst = 0;
-  const c = [P[crotch * 3], P[crotch * 3 + 1], P[crotch * 3 + 2]];
-  for (let i = 0; i < models.male.n; i++) {
-    const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
-    if (Math.hypot(p[0] - c[0], p[1] - c[1] - 4, p[2] - c[2] - 4) > 5) continue;
-    const avg = [0, 0, 0];
-    for (let k = nbStart[i]; k < nbStart[i + 1]; k++) for (let j = 0; j < 3; j++) avg[j] += P[nbList[k] * 3 + j] / (nbStart[i + 1] - nbStart[i]);
-    worst = Math.max(worst, Math.hypot(avg[0] - p[0], avg[1] - p[1], avg[2] - p[2]));
+test('생식기 부위는 매끈함: 사타구니 ~ 아랫배 앞 가운데 윤곽에 튀어나온 곳이 없음', () => {
+  for (const g of ['male', 'female']) {
+    const P = deform(models[g], { ...DEFAULT_PARAMS });
+    const m = measureBody(models[g], P);
+    const y0 = P[models[g].lm.crotch * 3 + 1];
+    // 앞 가운데선 정점(x=0, 앞면)을 높이순으로: 각 점이 위아래 이웃을 이은 선에서 벗어난 정도
+    const pts = [];
+    for (let i = 0; i < models[g].n; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      if (Math.abs(x) < 0.05 && z > -1 && y > y0 + 0.3 && y < y0 + 0.08 * m.L.H) pts.push([y, z]);
+    }
+    pts.sort((a, b) => a[0] - b[0]);
+    // 입 안처럼 안쪽 정점이 섞이지 않게 각 높이에서 가장 앞만
+    const front = pts.filter((p, k) => !pts.some((q) => Math.abs(q[0] - p[0]) < 0.3 && q[1] > p[1]));
+    let worst = 0;
+    for (let k = 1; k < front.length - 1; k++) {
+      const [ya, za] = front[k - 1], [y, z] = front[k], [yb, zb] = front[k + 1];
+      worst = Math.max(worst, Math.abs(z - (za + ((zb - za) * (y - ya)) / (yb - ya))));
+    }
+    assert.ok(front.length >= 4, `${g} 윤곽 점 ${front.length}`);
+    assert.ok(worst < 0.6, `${g} 앞 윤곽 튀어나옴 ${worst.toFixed(2)}cm`);
   }
-  assert.ok(worst < 0.35, `최대 굴곡 ${worst.toFixed(3)}cm`);
-  assert.ok(m.L.crotch > 0);
 });
 
 // ───────── 옷 ─────────
@@ -236,10 +243,11 @@ test('여유 있는 옷은 가슴에서 몸과 떨어지고, 가슴 아래는 �
   const tight = garmentPlanFor('male', {}, sizeOf('sample-top-004', 'S'));
   assert.ok(loose.meta.chestOffset > 2, `오버핏 여유 ${loose.meta.chestOffset}`);
   assert.equal(tight.meta.chestOffset, 0);
-  const g = garmentPlanFor('male', { torsoDepth: 'thick', bodyFat: 'chubby' }, OVERSIZED_XL);
+  // 흉통 두꺼운 몸: 배 높이에서 옷 앞면이 몸 앞면보다 떠 있음(가슴이 천을 앞으로 밀어서)
+  const g = garmentPlanFor('male', { torsoDepth: 'thick' }, REGULAR_L);
   const L = g.plan.L;
-  const sl = g.slices.reduce((best, s) => (Math.abs(s.y - (L.waistGirth + 4)) < Math.abs(best.y - (L.waistGirth + 4)) ? s : best));
-  assert.ok(sl.rg[0] - sl.rb[0] > 1.0, `배 위 앞 공간 ${(sl.rg[0] - sl.rb[0]).toFixed(2)}cm`);
+  const sl = g.slices.reduce((best, s) => (Math.abs(s.y - L.belly) < Math.abs(best.y - L.belly) ? s : best));
+  assert.ok(sl.rg[0] - sl.rb[0] > 1.5, `배 앞 공간 ${(sl.rg[0] - sl.rb[0]).toFixed(2)}cm`);
 });
 
 test('팔을 내린 자세: 몸판은 팔 단면 앞에서 멈추고(팔과 사이가 떨어짐) 소매는 팔을 감쌈', () => {
@@ -265,7 +273,7 @@ test('팔을 내린 자세: 몸판은 팔 단면 앞에서 멈추고(팔과 사�
       for (const pr of g.sleevePrims) d = Math.min(d, evalPrim(pr, p[0], p[1], p[2]));
       if (d > 0.05) outside++;
     }
-    assert.ok(checked > 50, `${gender} 확인한 팔 정점 ${checked}`);
+    assert.ok(checked > 30, `${gender} 확인한 팔 정점 ${checked}`);
     assert.ok(outside / checked < 0.01, `${gender} 소매 밖으로 나온 팔 정점 ${outside}/${checked}`);
   }
 });

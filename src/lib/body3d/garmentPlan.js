@@ -42,10 +42,21 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function hemHeights(plan, slices, totalLength) {
   const nb = plan.L.neckBase;
   const hpsY = nb - 1.2, hpsZ = plan.neckZc - 0.2;
-  const line = (front) => [
-    { y: hpsY, z: hpsZ },
-    ...slices.filter((sl) => sl.y < hpsY - 2.5).map((sl) => ({ y: sl.y, z: front ? sl.zc + sl.rg[0] : sl.zc - sl.rg[NA - 1] })),
-  ];
+  // 천이 몸을 따라 돌아가는 구간: 앞판은 가슴·배(배꼽 아래 키의 3.5%)까지, 뒤판은 견갑골(가슴 높이)까지.
+  // 그 아래로는 수직으로 떨어진다고 봄(등 허리 오목·엉덩이 굴곡은 앞뒤 균형에 넣지 않음)
+  // → 들림 = 가슴·배가 천을 앞으로 미는 만큼
+  const line = (front) => {
+    const yCut = front ? plan.L.belly - 0.035 * plan.L.H : plan.L.chest;
+    const pts = [{ y: hpsY, z: hpsZ }];
+    let zCut = null;
+    for (const sl of slices) {
+      if (sl.y >= hpsY - 2.5) continue;
+      const z = front ? sl.zc + sl.rg[0] : sl.zc - sl.rg[NA - 1];
+      if (sl.y >= yCut) zCut = z;
+      pts.push({ y: sl.y, z: sl.y >= yCut || zCut == null ? z : zCut });
+    }
+    return pts;
+  };
   const len = totalLength - (nb - hpsY);
   return { back: heightAtArcLength(line(false), len), front: heightAtArcLength(line(true), len) };
 }
@@ -150,14 +161,15 @@ function buildTorsoProfile(plan, body, garment, hemBottomY) {
       const r = sl.rg, o = Float32Array.from(r);
       for (let i = 0; i < NA; i++) {
         const a = o[Math.max(0, i - 1)], b = o[Math.min(NA - 1, i + 1)];
-        r[i] = Math.max(sl.rb[i] + FABRIC, 0.25 * a + 0.5 * o[i] + 0.25 * b);
+        r[i] = Math.min(Math.max(sl.rb[i] + FABRIC, 0.25 * a + 0.5 * o[i] + 0.25 * b), Math.max(sl.cap[i], sl.rb[i] + FABRIC));
       }
     }
     for (let j = 1; j < slices.length - 1; j++) {
       const r = slices[j].rg;
       for (let i = 0; i < NA; i++) {
         const v = 0.25 * slices[j - 1].rg[i] + 0.5 * r[i] + 0.25 * slices[j + 1].rg[i];
-        r[i] = Math.max(slices[j].rb[i] + FABRIC, v);
+        // 고른 뒤에도 팔을 뚫지 않게(팔과 몸판 사이 공간 유지)
+        r[i] = Math.min(Math.max(slices[j].rb[i] + FABRIC, v), Math.max(slices[j].cap[i], slices[j].rb[i] + FABRIC));
       }
     }
   }
