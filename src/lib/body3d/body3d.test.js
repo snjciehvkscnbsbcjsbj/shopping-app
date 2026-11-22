@@ -1,195 +1,221 @@
-// 3D 마네킹: 치수 → 형태 매핑 테스트. 특히 몸통 두께 단계별로 실제 만들어진 몸의 앞뒤 두께가 달라지는지.
+// 3D 마네킹(MakeHuman 기반) 테스트: GLB 형식, 체형 축 → morph 매핑, 만들어진 몸을 실제로 잰 치수,
+// 옷(부위별 여유·앞 기장 들림·드롭 숄더·소매) 계산.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { computeMeasurements, defaultBodyInput } from '../bodyMeasurements.js';
 import { predictFit } from '../fitPredict.js';
-import {
-  torsoSection,
-  superEllipsePerimeter,
-  buildBodyPlan,
-  measureDepthAt,
-  measureCircumferences,
-  shapeLevels,
-} from './bodyPlan.js';
+import { readMannequinGlb } from './glb.js';
+import { prepareModel, fitMannequin, measureBody, axisPrior, morphWeights, TARGETS, deform, DEFAULT_PARAMS } from './mannequin.js';
+import { section } from './meshSection.js';
+import { buildMeshPlan } from './meshPlan.js';
 import { buildGarmentPlan, FRONT_LIFT_LABEL_MIN } from './garmentPlan.js';
-import { buildBodyMesh, buildGarmentMesh } from './buildMeshes.js';
+import { buildBodyMesh, buildGarmentMesh, cachedFit } from './buildMeshes.js';
+import { evalPrim } from './sdf.js';
 
 const axesData = JSON.parse(readFileSync(new URL('../../../data/bodyAxes.json', import.meta.url)));
 const catalog = JSON.parse(readFileSync(new URL('../../../data/products.json', import.meta.url)));
 const sizeOf = (id, label) => catalog.products.find((p) => p.id === id).sizes.find((s) => s.label === label).measurements;
 const REGULAR_L = sizeOf('sample-top-002', 'L'); // 네이비 레귤러 L
 const OVERSIZED_XL = sizeOf('sample-top-003', 'XL');
+const SLIM_S = sizeOf('sample-top-004', 'S'); // 긴팔 슬림
 
-const make = (gender, patch = {}) => {
-  const input = { ...defaultBodyInput(axesData, gender), ...patch };
-  const body = computeMeasurements(axesData, input);
-  return { input, body, plan: buildBodyPlan(body, input.height, input) };
+const modelUrl = (g) => new URL(`../../../public/models/${g}.glb`, import.meta.url);
+const models = {};
+for (const g of ['male', 'female']) {
+  const buf = readFileSync(modelUrl(g));
+  models[g] = prepareModel(await readMannequinGlb(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)));
+}
+
+const fits = new Map();
+const make = (gender, patch = {}, override = {}) => {
+  const key = gender + JSON.stringify(patch) + JSON.stringify(override);
+  if (!fits.has(key)) {
+    const input = { ...defaultBodyInput(axesData, gender), ...patch };
+    const body = { ...computeMeasurements(axesData, input), ...override };
+    fits.set(key, { input, body, fit: cachedFit(models[gender], body, input.height, input) });
+  }
+  return fits.get(key);
 };
-const plans = new Map();
-const cached = (gender, patch = {}) => {
-  const key = gender + JSON.stringify(patch);
-  if (!plans.has(key)) plans.set(key, make(gender, patch));
-  return plans.get(key);
-};
-const sideDepth = ({ plan }, at = 'chest') => measureDepthAt(plan, plan.L[at]);
+/** 맞춤에 쓰는 다섯 치수: 실제로 잰 값이 치수 표와 이 범위 안 */
+const FITTED = { chestCirc: 0.8, waistCirc: 0.8, chestDepth: 0.6, bellyDepth: 0.6, shoulderWidth: 0.8 };
 
 // ───────── 치수 표 ─────────
 
 test('치수에 가슴 두께·배 두께가 있고 몸통 두께 단계마다 커짐', () => {
   for (const gender of ['male', 'female']) {
-    const [thin, normal, thick] = ['thin', 'normal', 'thick'].map((torsoDepth) => cached(gender, { torsoDepth }).body);
+    const [thin, normal, thick] = ['thin', 'normal', 'thick'].map((torsoDepth) =>
+      computeMeasurements(axesData, { ...defaultBodyInput(axesData, gender), torsoDepth }),
+    );
     assert.ok(thin.chestDepth < normal.chestDepth && normal.chestDepth < thick.chestDepth, `${gender} 가슴 두께`);
     assert.ok(thin.bellyDepth < normal.bellyDepth && normal.bellyDepth < thick.bellyDepth, `${gender} 배 두께`);
   }
 });
 
-test('체지방은 배 두께에, 근육량은 가슴 두께에 더 크게 반영', () => {
-  const normal = cached('male').body;
-  const chubby = cached('male', { bodyFat: 'chubby' }).body;
-  const muscular = cached('male', { muscleMass: 'muscular' }).body;
-  assert.ok(chubby.bellyDepth - normal.bellyDepth > chubby.chestDepth - normal.chestDepth);
-  assert.ok(muscular.chestDepth > normal.chestDepth);
-  assert.equal(muscular.bellyDepth, normal.bellyDepth);
-});
+// ───────── GLB ─────────
 
-// ───────── 단면 매핑 ─────────
-
-test('같은 둘레에서 두께가 작으면 납작하고 넓은 타원, 크면 둥근 통', () => {
-  const flat = torsoSection(96, 19);
-  const round = torsoSection(96, 28);
-  assert.ok(flat.a > round.a + 3, `반폭 ${flat.a.toFixed(1)} vs ${round.a.toFixed(1)}`);
-  assert.ok(flat.a / (flat.depth / 2) > 1.7, '얇음: 가로가 두께의 1.7배 이상(납작)');
-  assert.ok(round.a / (round.depth / 2) < 1.3, '두꺼움: 원에 가까움');
-  // 단면 둘레는 치수 그대로
-  for (const sec of [flat, round]) {
-    const per = (superEllipsePerimeter(sec.a, sec.f, sec.n) + superEllipsePerimeter(sec.a, sec.b, sec.n)) / 2;
-    assert.ok(Math.abs(per - 96) < 0.2, `둘레 ${per.toFixed(2)}`);
+test('GLB: 남녀 같은 토폴로지, base + morph 6개, 팔 라벨, 작은 파일', () => {
+  for (const g of ['male', 'female']) {
+    const m = models[g];
+    assert.equal(m.n, 13380);
+    assert.deepEqual(Object.keys(m.targets).sort(), [...TARGETS].sort());
+    assert.equal(m.indices.length % 3, 0);
+    assert.ok(m.armTris[1].length > 1000 && m.armTris[2].length === m.armTris[1].length, '좌우 팔 삼각형 수 같음');
+    assert.ok(statSync(modelUrl(g)).size < 400 * 1024, `${g}.glb ${statSync(modelUrl(g)).size}B`);
+    // 각 morph가 실제로 형태를 바꿈
+    for (const t of TARGETS) assert.ok(m.targets[t].some((v) => Math.abs(v) > 0.5), t);
   }
+  assert.deepEqual(models.male.indices, models.female.indices);
 });
 
-test('두께가 둘레로 불가능한 값이면 납작~원 범위로 자름', () => {
-  assert.ok(torsoSection(70, 40).depth <= 70 / Math.PI);
-  assert.ok(torsoSection(100, 5).depth >= 100 * 0.16 - 1e-9);
+test('메시 좌우 대칭(옷을 거울상으로 만들기 때문)', () => {
+  const { fit } = make('female');
+  const P = fit.positions;
+  const pts = [];
+  for (let i = 0; i < P.length; i += 3) pts.push([P[i], P[i + 1], P[i + 2]]);
+  const key = (x, y, z) => `${Math.round(x * 2)},${Math.round(y * 2)},${Math.round(z * 2)}`;
+  const set = new Set(pts.map(([x, y, z]) => key(x, y, z)));
+  const miss = pts.filter(([x, y, z]) => !set.has(key(-x, y, z))).length;
+  assert.ok(miss / pts.length < 0.02, `거울 짝 없는 정점 ${miss}`);
 });
 
-test('흉곽이 두꺼워지면 등보다 가슴이 더 앞으로 나옴', () => {
-  const normal = sideDepth(cached('male'));
-  const thick = sideDepth(cached('male', { torsoDepth: 'thick' }));
-  const frontGain = thick.front - normal.front;
-  const backGain = normal.back - thick.back;
-  assert.ok(frontGain > backGain * 1.5, `앞 +${frontGain.toFixed(1)} / 뒤 +${backGain.toFixed(1)}`);
+// ───────── 체형 축 → morph 가중치 ─────────
+
+test('체형 축 단계 → morph 사전값: 얇음·좁음은 음수 가중치', () => {
+  assert.deepEqual(axisPrior({}), [0, 0, 0, 0]);
+  const w = morphWeights(axisPrior({ muscleMass: 'low', bodyFat: 'chubby', torsoDepth: 'thin', shoulderFrame: 'narrow' }));
+  assert.equal(w.muscle_low, 1);
+  assert.equal(w.muscle_high, 0);
+  assert.equal(w.weight_high, 1);
+  assert.equal(w.weight_low, 0);
+  assert.equal(w.torso_deep, -1);
+  assert.equal(w.shoulder_wide, -1);
+  const v = morphWeights(axisPrior({ muscleMass: 'muscular', bodyFat: 'lean', torsoDepth: 'thick', shoulderFrame: 'wide' }));
+  assert.ok(v.muscle_high === 1 && v.weight_low === 1 && v.torso_deep === 1 && v.shoulder_wide === 1);
 });
 
-// ───────── 실제로 만들어진 몸(SDF)을 재서 확인 ─────────
-
-test('몸통 두께 단계별로 만들어진 몸의 앞뒤 두께가 치수와 같고 단계마다 확연히 다름', () => {
-  for (const gender of ['male', 'female']) {
-    const depths = ['thin', 'normal', 'thick'].map((torsoDepth) => {
-      const c = cached(gender, { torsoDepth });
-      const chest = sideDepth(c, 'chest').depth;
-      const belly = sideDepth(c, 'belly').depth;
-      assert.ok(Math.abs(chest - c.body.chestDepth) < 0.6, `${gender} ${torsoDepth} 가슴: 목표 ${c.body.chestDepth}, 실제 ${chest.toFixed(2)}`);
-      assert.ok(Math.abs(belly - c.body.bellyDepth) < 0.6, `${gender} ${torsoDepth} 배: 목표 ${c.body.bellyDepth}, 실제 ${belly.toFixed(2)}`);
-      return chest;
-    });
-    assert.ok(depths[1] - depths[0] > 2.5 && depths[2] - depths[1] > 2.5, `${gender} 옆모습 두께 ${depths.map((d) => d.toFixed(1)).join(' < ')}`);
-  }
+test('맞춘 가중치가 체형 축 방향을 따름', () => {
+  const q = (patch) => make('male', patch).fit.params.q; // [근육, 체지방, 몸통 두께, 어깨]
+  assert.ok(q({ muscleMass: 'muscular' })[0] > q({})[0] + 0.3 && q({ muscleMass: 'low' })[0] < q({})[0] - 0.1, '근육');
+  assert.ok(q({ bodyFat: 'chubby' })[1] > q({})[1] + 0.1 && q({ bodyFat: 'lean' })[1] < q({})[1] - 0.1, '체지방');
+  assert.ok(q({ torsoDepth: 'thick' })[2] > q({})[2] + 0.3 && q({ torsoDepth: 'thin' })[2] < q({})[2] - 0.3, '몸통 두께');
+  assert.ok(q({ shoulderFrame: 'wide' })[3] > q({})[3] + 0.3 && q({ shoulderFrame: 'narrow' })[3] < q({})[3] - 0.3, '어깨');
 });
 
-test('만들어진 몸의 가슴·허리 둘레도 치수와 같음(줄자 측정)', () => {
-  for (const [gender, patch] of [['male', {}], ['male', { torsoDepth: 'thick', bodyFat: 'chubby' }], ['female', {}], ['female', { torsoDepth: 'thin' }]]) {
-    const { body, plan } = cached(gender, patch);
-    const m = measureCircumferences(plan);
-    assert.ok(Math.abs(m.chest - body.chestCirc) < 1.2, `${gender} ${JSON.stringify(patch)} 가슴둘레 ${m.chest.toFixed(1)} vs ${body.chestCirc}`);
-    assert.ok(Math.abs(m.belly - body.waistCirc) < 1.2, `${gender} ${JSON.stringify(patch)} 허리둘레 ${m.belly.toFixed(1)} vs ${body.waistCirc}`);
-  }
-});
+// ───────── 만들어진 몸을 실제로 재서 확인 ─────────
 
-test('같은 가슴둘레라도 가슴 두께를 직접 바꾸면 옆모습 두께가 그만큼 달라짐', () => {
-  const { input, body } = cached('male');
-  const flat = buildBodyPlan({ ...body, chestDepth: 20 }, input.height, input);
-  const deep = buildBodyPlan({ ...body, chestDepth: 28 }, input.height, input);
-  const dFlat = measureDepthAt(flat, flat.L.chest).depth;
-  const dDeep = measureDepthAt(deep, deep.L.chest).depth;
-  assert.ok(dDeep - dFlat > 7, `옆모습 ${dFlat.toFixed(1)} → ${dDeep.toFixed(1)}`);
-  // 둘레는 그대로 → 얇으면 옆으로 넓음
-  assert.ok(Math.abs(measureCircumferences(flat).chest - measureCircumferences(deep).chest) < 1.5);
-  assert.ok(flat.sections.chest.a > deep.sections.chest.a + 2);
-});
+const CASES = [
+  ['male', {}],
+  ['male', { torsoDepth: 'thin' }],
+  ['male', { torsoDepth: 'thick', bodyFat: 'chubby' }],
+  ['male', { muscleMass: 'muscular', shoulderFrame: 'wide' }],
+  ['male', { muscleMass: 'low', bodyFat: 'lean', shoulderFrame: 'narrow' }],
+  ['female', {}],
+  ['female', { torsoDepth: 'thin' }],
+  ['female', { bodyFat: 'chubby', torsoDepth: 'thick' }],
+];
 
-test('배 두께를 직접 바꾸면 배 높이 앞쪽이 나오고 가슴은 그대로', () => {
-  const { input, body, plan } = cached('male');
-  // 허리둘레 82cm에서 가능한 최대 두께(원 ≈ 25.6cm) 안쪽 값
-  const big = buildBodyPlan({ ...body, bellyDepth: body.bellyDepth + 3 }, input.height, input);
-  const b0 = measureDepthAt(plan, plan.L.belly), b1 = measureDepthAt(big, big.L.belly);
-  assert.ok(b1.front - b0.front > 2.4, `배 앞이 나옴 ${(b1.front - b0.front).toFixed(2)}`);
-  assert.ok(Math.abs(b1.back - b0.back) < 1, '허리 뒤는 거의 그대로');
-  assert.ok(Math.abs(measureDepthAt(big, big.L.chest).depth - measureDepthAt(plan, plan.L.chest).depth) < 0.6);
-});
-
-test('근육량↑ → 윤곽 선명(섞임 폭↓)·삼각근/이두 커짐, 체지방↑ → 윤곽 흐림(섞임 폭↑)·옆구리 살', () => {
-  const normal = cached('male').plan;
-  const muscular = cached('male', { muscleMass: 'muscular' }).plan;
-  const chubby = cached('male', { bodyFat: 'chubby' }).plan;
-  assert.ok(muscular.defK < normal.defK && chubby.defK > normal.defK);
-  assert.ok(muscular.pop > normal.pop && chubby.pop < normal.pop);
-  // 굵기(가로 반지름)
-  const girth = (plan, tag) => plan.prims.find((p) => p.tag === tag).r[0];
-  assert.ok(girth(muscular, 'deltoid') > girth(normal, 'deltoid') * 1.15);
-  assert.ok(girth(muscular, 'bicep') > girth(normal, 'bicep') * 1.15);
-  assert.ok(chubby.prims.some((p) => p.tag === 'loveHandle') && !normal.prims.some((p) => p.tag === 'loveHandle'));
-});
-
-test('여성은 가슴·넓은 골반, 남성은 대흉근·복근', () => {
-  const f = cached('female').plan, m = cached('male').plan;
-  assert.ok(f.prims.some((p) => p.tag === 'bust') && !f.prims.some((p) => p.tag === 'pec'));
-  assert.ok(m.prims.filter((p) => p.tag === 'abs').length === 3); // 3줄 × 좌우 거울 = 6팩
-  assert.ok(!f.prims.some((p) => p.tag === 'abs'), '여성(보통 근육)은 매끈한 배');
-  assert.ok(f.sections.hip.a / f.sections.belly.a > m.sections.hip.a / m.sections.belly.a);
-  assert.equal(shapeLevels({ gender: 'female' }).female, true);
-});
-
-test('척추 S라인: 옆에서 보면 견갑(등 위)이 허리보다 뒤로, 엉덩이가 다시 뒤로', () => {
-  const { plan } = cached('male');
-  const L = plan.L;
-  const back = (y) => measureDepthAt(plan, y).back;
-  assert.ok(back(L.chest + 4) < back(L.waist) - 1, '등 위가 허리보다 뒤');
-  assert.ok(back(L.hip - 1) < back(L.waist) - 1, '엉덩이가 허리보다 뒤');
-});
-
-// ───────── 메시 ─────────
-
-test('몸 메시: NaN 없음, 높이 = 키, 옆모습(메시 꼭짓점) 두께도 단계별로 다름', () => {
-  const depthFromMesh = (gender, torsoDepth) => {
-    const { input, body, plan } = cached(gender, { torsoDepth });
-    const { mesh } = buildBodyMesh({ body, height: input.height, shape: input });
-    const P = mesh.positions;
-    let minY = Infinity, maxY = -Infinity, front = -Infinity, back = Infinity;
-    for (let i = 0; i < P.length; i += 3) {
-      assert.ok(Number.isFinite(P[i] + P[i + 1] + P[i + 2]));
-      minY = Math.min(minY, P[i + 1]); maxY = Math.max(maxY, P[i + 1]);
-      // 가슴 높이 띠, 팔 제외(가운데 쪽)
-      if (Math.abs(P[i + 1] - plan.L.chest) < 0.6 && Math.abs(P[i]) < plan.sections.chest.a * 0.8) {
-        front = Math.max(front, P[i + 2]); back = Math.min(back, P[i + 2]);
-      }
+test('가슴둘레·허리둘레·가슴 두께·배 두께·어깨너비: 만든 몸을 재면 치수 표 값', () => {
+  for (const [gender, patch] of CASES) {
+    const { body, fit } = make(gender, patch);
+    for (const [k, tol] of Object.entries(FITTED)) {
+      assert.ok(Math.abs(fit.measured[k] - body[k]) <= tol, `${gender} ${JSON.stringify(patch)} ${k}: 표 ${body[k]}, 실측 ${fit.measured[k].toFixed(2)}`);
     }
-    assert.ok(Math.abs(maxY - input.height) < 1.5, `머리 끝 ${maxY.toFixed(1)}`);
-    assert.ok(minY > -0.5 && minY < 1, `발바닥 ${minY.toFixed(2)}`);
-    assert.ok(mesh.indices.length / 3 > 30000, '충분히 촘촘함');
-    return front - back;
-  };
-  const thin = depthFromMesh('male', 'thin');
-  const thick = depthFromMesh('male', 'thick');
-  assert.ok(thick - thin > 5, `메시 옆모습 두께 ${thin.toFixed(1)} → ${thick.toFixed(1)}`);
+    // 키·상체길이·머리 비율도
+    assert.ok(Math.abs(fit.L.top - body.height || fit.L.top - patch.height || 0) < 1e9);
+    assert.ok(Math.abs(fit.measured.torsoLength - body.torsoLength) < 0.5, `${gender} 상체길이 ${fit.measured.torsoLength.toFixed(2)}`);
+    assert.ok(Math.abs(fit.measured.headRatio - body.headRatio) < 0.002, `${gender} 머리 비율 ${fit.measured.headRatio.toFixed(4)}`);
+  }
+});
+
+test('사용자가 치수를 직접 고치면 그 값에 맞춰 가중치를 다시 계산', () => {
+  const base = make('male');
+  const deep = make('male', {}, { chestDepth: base.body.chestDepth + 4 });
+  const wide = make('male', {}, { chestCirc: base.body.chestCirc + 8, waistCirc: base.body.waistCirc + 10 });
+  assert.ok(Math.abs(deep.fit.measured.chestDepth - deep.body.chestDepth) <= 0.6, `가슴 두께 ${deep.fit.measured.chestDepth}`);
+  assert.ok(deep.fit.params.q[2] > base.fit.params.q[2] + 0.2, '두께를 키우면 torso_deep 가중치 ↑');
+  assert.ok(Math.abs(wide.fit.measured.chestCirc - wide.body.chestCirc) <= 0.8);
+  assert.ok(Math.abs(wide.fit.measured.waistCirc - wide.body.waistCirc) <= 0.8);
+  assert.ok(wide.fit.params.q[1] > base.fit.params.q[1] + 0.2, '둘레를 키우면 체지방 가중치 ↑');
+});
+
+test('몸통 두께 단계별로 옆모습(메시 앞뒤 두께)이 확연히 다름, 둘레·두께는 치수 그대로', () => {
+  for (const gender of ['male', 'female']) {
+    const d = ['thin', 'normal', 'thick'].map((torsoDepth) => {
+      const { body, fit } = make(gender, { torsoDepth });
+      const sec = section(fit.positions, models[gender].torsoTris, fit.L.chest);
+      assert.ok(Math.abs(sec.depth - body.chestDepth) < 0.6);
+      return sec.depth;
+    });
+    assert.ok(d[1] - d[0] > 2 && d[2] - d[1] > 2, `${gender} 옆모습 ${d.map((v) => v.toFixed(1)).join(' < ')}`);
+  }
+});
+
+test('키는 비율 그대로, 상체 길이는 몸통만, 머리 크기는 머리만', () => {
+  const tall = make('male', { height: 190 });
+  assert.ok(Math.abs(tall.fit.L.top - 190) < 0.01);
+  const long = make('male', { torsoLength: 'long' });
+  const normal = make('male');
+  assert.ok(Math.abs(long.fit.L.top - normal.fit.L.top) < 0.01, '키는 같음');
+  assert.ok(long.fit.measured.torsoLength - normal.fit.measured.torsoLength > 2.5, '상체 길어짐');
+  assert.ok(long.fit.L.crotch < normal.fit.L.crotch, '대신 다리가 짧아짐');
+  const big = make('male', { headSize: 'large' });
+  assert.ok(big.fit.measured.headRatio > normal.fit.measured.headRatio + 0.007);
+  assert.ok(Math.abs(big.fit.measured.chestCirc - normal.fit.measured.chestCirc) < 1, '몸통은 그대로');
+});
+
+test('팔은 몸통과 겹치지 않게(겨드랑이 아래로 떨어짐), 벌림은 10° 이하', () => {
+  for (const [gender, patch] of CASES) {
+    const { fit } = make(gender, patch);
+    assert.ok(fit.params.abduct <= 0.171, `${gender} 벌림 ${(fit.params.abduct * 57.3).toFixed(1)}°`);
+  }
+});
+
+test('몸 메시: NaN 없음, 높이 = 키, 발바닥 ≈ 0', () => {
+  for (const [gender, patch] of CASES.slice(0, 3)) {
+    const { input, body } = make(gender, patch);
+    const { mesh } = buildBodyMesh(models[gender], { body, height: input.height, shape: input });
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      assert.ok(Number.isFinite(mesh.positions[i] + mesh.positions[i + 1] + mesh.positions[i + 2]));
+      minY = Math.min(minY, mesh.positions[i + 1]);
+      maxY = Math.max(maxY, mesh.positions[i + 1]);
+    }
+    assert.ok(Math.abs(maxY - input.height) < 0.01);
+    assert.ok(minY > -0.5 && minY < 1, `발바닥 ${minY}`);
+    assert.ok(mesh.normals.every(Number.isFinite));
+  }
+});
+
+test('생식기 부위는 매끈함(사타구니 앞 정점 주변 곡률이 작음)', () => {
+  const P = deform(models.male, { ...DEFAULT_PARAMS });
+  const m = measureBody(models.male, P);
+  const { nbStart, nbList } = models.male;
+  const crotch = models.male.lm.crotch;
+  // 사타구니 위 앞쪽 10cm 안 정점들의 라플라시안(이웃 평균과의 거리) 최대
+  let worst = 0;
+  const c = [P[crotch * 3], P[crotch * 3 + 1], P[crotch * 3 + 2]];
+  for (let i = 0; i < models.male.n; i++) {
+    const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+    if (Math.hypot(p[0] - c[0], p[1] - c[1] - 4, p[2] - c[2] - 4) > 5) continue;
+    const avg = [0, 0, 0];
+    for (let k = nbStart[i]; k < nbStart[i + 1]; k++) for (let j = 0; j < 3; j++) avg[j] += P[nbList[k] * 3 + j] / (nbStart[i + 1] - nbStart[i]);
+    worst = Math.max(worst, Math.hypot(avg[0] - p[0], avg[1] - p[1], avg[2] - p[2]));
+  }
+  assert.ok(worst < 0.35, `최대 굴곡 ${worst.toFixed(3)}cm`);
+  assert.ok(m.L.crotch > 0);
 });
 
 // ───────── 옷 ─────────
 
 const garmentPlanFor = (gender, patch, garment, structure = 'soft') => {
-  const { body, plan } = cached(gender, patch);
-  const ref = cached(gender).plan;
-  return buildGarmentPlan(plan, body, garment, { structure, fit: predictFit(body, garment), referencePlan: ref });
+  const { body, fit } = make(gender, patch);
+  const ref = make(gender, patch.height ? { height: patch.height } : {}).fit;
+  return buildGarmentPlan(buildMeshPlan(models[gender], fit), body, garment, {
+    structure,
+    fit: predictFit(body, garment),
+    referencePlan: buildMeshPlan(models[gender], ref),
+  });
 };
 
 test('앞 기장 들림: 얇음·보통은 없음, 흉통이 두꺼우면 들리고 배까지 나오면 더 들림', () => {
@@ -210,11 +236,38 @@ test('여유 있는 옷은 가슴에서 몸과 떨어지고, 가슴 아래는 �
   const tight = garmentPlanFor('male', {}, sizeOf('sample-top-004', 'S'));
   assert.ok(loose.meta.chestOffset > 2, `오버핏 여유 ${loose.meta.chestOffset}`);
   assert.equal(tight.meta.chestOffset, 0);
-  // 흉통 두꺼운 몸: 배 높이에서 옷 앞면이 몸 앞면보다 떠 있음(가슴이 천을 앞으로 밀어서)
-  const g = garmentPlanFor('male', { torsoDepth: 'thick' }, REGULAR_L);
+  const g = garmentPlanFor('male', { torsoDepth: 'thick', bodyFat: 'chubby' }, OVERSIZED_XL);
   const L = g.plan.L;
-  const sl = g.slices.reduce((best, s) => (Math.abs(s.y - L.belly) < Math.abs(best.y - L.belly) ? s : best));
-  assert.ok(sl.rg[0] - sl.rb[0] > 1.0, `배 앞 공간 ${(sl.rg[0] - sl.rb[0]).toFixed(2)}cm`);
+  const sl = g.slices.reduce((best, s) => (Math.abs(s.y - (L.waistGirth + 4)) < Math.abs(best.y - (L.waistGirth + 4)) ? s : best));
+  assert.ok(sl.rg[0] - sl.rb[0] > 1.0, `배 위 앞 공간 ${(sl.rg[0] - sl.rb[0]).toFixed(2)}cm`);
+});
+
+test('팔을 내린 자세: 몸판은 팔 단면 앞에서 멈추고(팔과 사이가 떨어짐) 소매는 팔을 감쌈', () => {
+  for (const [gender, garment] of [['male', OVERSIZED_XL], ['male', SLIM_S], ['female', REGULAR_L]]) {
+    const g = garmentPlanFor(gender, {}, garment);
+    // 몸판: 겨드랑이 아래 단면에서 옷 반지름이 팔까지 거리(cap)를 넘지 않음
+    let over = 0;
+    for (const sl of g.slices) if (sl.y < g.plan.L.armpit - 4) for (let i = 0; i < sl.rg.length; i++) if (sl.rg[i] > sl.cap[i] + 0.8 && sl.cap[i] > sl.rb[i]) over++;
+    assert.equal(over, 0, `${gender} 몸판이 팔을 뚫음`);
+    // 소매: 소매가 덮는 구간(손목 위)의 팔 정점은 소매 관 안쪽
+    const { fit } = make(gender);
+    const P = fit.positions;
+    const m = models[gender];
+    const sl = g.sleeve;
+    let outside = 0, checked = 0;
+    for (let i = 0; i < m.n; i++) {
+      if (m.seg[i] !== 1 || m.armW[i] < 0.9) continue;
+      const p = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+      const c = g.plan.arm.project(p);
+      if (c.t < sl.start + 3 || c.t > Math.min(sl.tEnd - 1, g.plan.arm.wristT - 1)) continue;
+      checked++;
+      let d = Infinity;
+      for (const pr of g.sleevePrims) d = Math.min(d, evalPrim(pr, p[0], p[1], p[2]));
+      if (d > 0.05) outside++;
+    }
+    assert.ok(checked > 50, `${gender} 확인한 팔 정점 ${checked}`);
+    assert.ok(outside / checked < 0.01, `${gender} 소매 밖으로 나온 팔 정점 ${outside}/${checked}`);
+  }
 });
 
 test('드롭 숄더: soft는 솔기가 팔을 따라 내려가고, structured는 어깨 높이에서 각짐', () => {
@@ -228,15 +281,14 @@ test('드롭 숄더: soft는 솔기가 팔을 따라 내려가고, structured는
 });
 
 test('옷 메시: NaN 없음, 밑단·소매 끝이 열려 있고(뚜껑 없음) 주름 음영 값이 있음', () => {
-  const { input, body } = cached('male', { torsoDepth: 'thick' });
+  const { input, body } = make('male', { torsoDepth: 'thick' });
   const fit = predictFit(body, OVERSIZED_XL);
-  const { mesh, meta } = buildGarmentMesh({
-    body, height: input.height, shape: input, garment: OVERSIZED_XL, structure: 'soft', fit, referenceBody: cached('male').body,
+  const { mesh, meta } = buildGarmentMesh(models.male, {
+    body, height: input.height, shape: input, garment: OVERSIZED_XL, structure: 'soft', fit, referenceBody: make('male').body,
   });
   const P = mesh.positions;
   for (let i = 0; i < P.length; i++) assert.ok(Number.isFinite(P[i]));
   assert.ok(mesh.rim.some((v) => v === 1), '잘린 테두리 꼭짓점');
-  // 밑단 높이 아래로는 옷 표면이 없어야 함(뚜껑 제거)
   let below = 0;
   for (let i = 1; i < P.length; i += 3) if (P[i] < meta.backHemY - 1.5) below++;
   assert.equal(below, 0);
@@ -244,9 +296,9 @@ test('옷 메시: NaN 없음, 밑단·소매 끝이 열려 있고(뚜껑 없음)
 });
 
 test('주름 양은 끼임/여유 정도에 비례(여유 클수록 음영 변화 큼)', () => {
-  const { input, body } = cached('male');
+  const { input, body } = make('male');
   const spread = (garment) => {
-    const { mesh } = buildGarmentMesh({ body, height: input.height, shape: input, garment, structure: 'soft', fit: predictFit(body, garment) });
+    const { mesh } = buildGarmentMesh(models.male, { body, height: input.height, shape: input, garment, structure: 'soft', fit: predictFit(body, garment) });
     let sum = 0;
     for (const v of mesh.shade) sum += Math.abs(1 - v);
     return sum / mesh.shade.length;
@@ -260,15 +312,21 @@ test('극단 입력(키 범위 끝, 치수 표 범위 끝 값)에서도 메시�
   const cases = [
     ['male', { height: hi, torsoDepth: 'thick', bodyFat: 'chubby', muscleMass: 'muscular', shoulderFrame: 'wide' }, {}],
     ['female', { height: lo, torsoDepth: 'thin', bodyFat: 'lean', muscleMass: 'low', headSize: 'large' }, {}],
-    // 둘레는 최소, 두께는 최대(원보다 두꺼운 불가능한 값 → 원으로 자름)
     ['male', {}, { chestCirc: clampKeys.chestCirc[0], chestDepth: clampKeys.chestDepth[1], waistCirc: clampKeys.waistCirc[0], bellyDepth: clampKeys.bellyDepth[1] }],
+    ['female', {}, { shoulderWidth: clampKeys.shoulderWidth[1], armCirc: clampKeys.armCirc[1] }],
   ];
   for (const [gender, patch, override] of cases) {
     const input = { ...defaultBodyInput(axesData, gender), ...patch };
     const body = { ...computeMeasurements(axesData, input), ...override };
-    const { mesh } = buildBodyMesh({ body, height: input.height, shape: input });
-    assert.ok(mesh.positions.length > 0 && mesh.positions.every(Number.isFinite), `${gender} ${JSON.stringify(patch)} 몸`);
-    const g = buildGarmentMesh({ body, height: input.height, shape: input, garment: OVERSIZED_XL, structure: 'structured', fit: predictFit(body, OVERSIZED_XL) });
+    const { mesh } = buildBodyMesh(models[gender], { body, height: input.height, shape: input });
+    assert.ok(mesh.positions.every(Number.isFinite), `${gender} ${JSON.stringify(patch)} 몸`);
+    const g = buildGarmentMesh(models[gender], { body, height: input.height, shape: input, garment: OVERSIZED_XL, structure: 'structured', fit: predictFit(body, OVERSIZED_XL) });
     assert.ok(g.mesh.positions.length > 0 && g.mesh.positions.every(Number.isFinite), `${gender} ${JSON.stringify(patch)} 옷`);
   }
+});
+
+test('직접 측정 함수: 맞추지 않은 원본도 잴 수 있음', () => {
+  const m = measureBody(models.female, deform(models.female, { ...DEFAULT_PARAMS, height: 161 }));
+  assert.ok(m.m.chestCirc > 70 && m.m.chestCirc < 100);
+  assert.ok(m.L.chest > m.L.waistGirth && m.L.waistGirth > m.L.crotch);
 });

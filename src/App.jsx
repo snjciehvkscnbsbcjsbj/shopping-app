@@ -60,8 +60,8 @@ export default function App() {
   );
 
   const shape = useMemo(
-    () => ({ gender: input.gender, bodyFat: input.bodyFat, torsoDepth: input.torsoDepth, muscleMass: input.muscleMass }),
-    [input.gender, input.bodyFat, input.torsoDepth, input.muscleMass],
+    () => ({ gender: input.gender, bodyFat: input.bodyFat, torsoDepth: input.torsoDepth, muscleMass: input.muscleMass, shoulderFrame: input.shoulderFrame }),
+    [input.gender, input.bodyFat, input.torsoDepth, input.muscleMass, input.shoulderFrame],
   );
 
   const handleInputChange = (next) => {

@@ -113,7 +113,8 @@ function FitTag({ label }) {
 }
 
 /**
- * 360° 회전 3D 마네킹. 몸·옷 메시는 Web Worker에서 SDF → Surface Nets로 만들고 여기서는 그리기만 함.
+ * 360° 회전 3D 마네킹. 몸은 MakeHuman 기반 마네킹을 치수에 맞춰 변형(Web Worker), 옷은 SDF → Surface Nets.
+ * 여기서는 그리기만 함.
  */
 export default function Mannequin3D({
   body,
@@ -133,7 +134,7 @@ export default function Mannequin3D({
   const [compare, setCompare] = useState(false);
   const controlsRef = useRef(null);
 
-  const shapeObj = { gender: shape.gender, bodyFat: shape.bodyFat, torsoDepth: shape.torsoDepth, muscleMass: shape.muscleMass };
+  const shapeObj = { gender: shape.gender, bodyFat: shape.bodyFat, torsoDepth: shape.torsoDepth, muscleMass: shape.muscleMass, shoulderFrame: shape.shoulderFrame };
   const bodyKey = JSON.stringify([body, height, shapeObj]);
   const bodyPayload = useMemo(() => ({ body, height, shape: shapeObj }), [bodyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const bodyRes = useMeshWorker('body', bodyPayload, bodyKey);

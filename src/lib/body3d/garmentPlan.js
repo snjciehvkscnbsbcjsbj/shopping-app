@@ -1,12 +1,14 @@
-// 상의 실측 + 몸 설계도 → 3D 옷 SDF.
-// 몸판: 높이별 몸통 단면을 여러 방향으로 실측(ray) → 부위별 여유(옷 둘레 − 몸 둘레)만큼 부풀림.
+// 상의 실측 + 몸 설계도(meshPlan: MakeHuman 마네킹을 잰 값) → 3D 옷 SDF.
+// 몸판: 높이별 몸통 단면(볼록 껍질, 팔 제외)을 여러 방향으로 실측(ray) → 부위별 여유(옷 둘레 − 몸 둘레)만큼 부풀림.
+//       팔을 내린 자세라 몸판은 팔 단면에 닿기 전까지만 커지고(팔과 사이가 떨어짐), 소매는 팔 중심선을 따라 팔을 감쌈.
 //       가슴 아래로는 천이 위에서 수직으로 떨어지되(hang), 옷 둘레보다 커질 수 없으면 몸 쪽으로 당겨짐.
 //       → 흉통이 두꺼우면 가슴이 천을 앞으로 밀고 그 아래(배 앞)에 공간이 생김.
 // 앞 기장 들림: 어깨(목옆점)에서 앞·뒤 중심선을 따라 같은 천 길이를 내려갔을 때 밑단 높이 차이(표준 체형 대비).
 // 그림용 판정일 뿐이며 fitPredict(핏 예측 로직)는 건드리지 않음.
-import { evalList, smin, roundCone, roundBox, evalPrim, cullList } from './sdf.js';
+import { smin, roundCone, roundBox, evalPrim } from './sdf.js';
 import { effectiveSleeveLength, FIT } from '../fitPredict.js';
-import { NA, thetaOf, sliceList, exitRadius, polarPerimeter } from './measure.js';
+import { NA, thetaOf, polarPerimeter } from './measure.js';
+import { rayHull } from './meshSection.js';
 
 /** 천 두께: 몸에 딱 붙어도 이만큼은 떠 있음(cm) */
 export const FABRIC = 0.45;
@@ -33,27 +35,13 @@ const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const norm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const ARM_TAGS = new Set(['upperArm', 'bicep', 'tricep', 'elbow', 'forearm', 'forearmMuscle', 'wrist', 'palm', 'fingers', 'thumb']);
-
-/** r0 바깥에서 처음 만나는 팔(손) 표면까지 거리. 없으면 Infinity */
-function armEntry(fn, o, theta, r0, maxR = 60) {
-  const dx = Math.sin(theta), dz = Math.cos(theta);
-  let r = r0 + 0.2;
-  for (let i = 0; i < 64 && r < maxR; i++) {
-    const d = fn(o[0] + dx * r, o[1], o[2] + dz * r);
-    if (d < 0.05) return r;
-    r += Math.max(d * 0.9, 0.15);
-  }
-  return Infinity;
-}
-
 /**
  * 목옆점(HPS)에서 옷 앞·뒤 중심선을 따라 같은 천 길이(총장)만큼 내려갔을 때의 밑단 높이.
  * 총장은 목뒤점에서 재므로 목뒤점~HPS 높이 차를 뺀 길이를 씀.
  */
 function hemHeights(plan, slices, totalLength) {
   const nb = plan.L.neckBase;
-  const hpsY = nb - 1.2, hpsZ = -1.4;
+  const hpsY = nb - 1.2, hpsZ = plan.neckZc - 0.2;
   const line = (front) => [
     { y: hpsY, z: hpsZ },
     ...slices.filter((sl) => sl.y < hpsY - 2.5).map((sl) => ({ y: sl.y, z: front ? sl.zc + sl.rg[0] : sl.zc - sl.rg[NA - 1] })),
@@ -84,27 +72,26 @@ function buildTorsoProfile(plan, body, garment, hemBottomY) {
   const { L } = plan;
   const yTop = L.neckBase + 3;
   const yBot = hemBottomY - 3;
-  const armList = plan.prims.filter((p) => ARM_TAGS.has(p.tag) && p.op === 0);
   const garmentCirc = garment.chestHalf * 2;
   const slices = [];
   for (let y = yTop; y >= yBot - 1e-6; y -= SLICE) slices.push({ y });
-  // 1) 몸 단면 실측 + 팔까지 거리(옷이 팔을 뚫지 않게)
+  // 1) 몸 단면 실측(볼록 껍질 = 줄자) + 팔까지 거리(옷이 팔을 뚫지 않게, 팔과 몸판 사이가 떨어지게)
   for (const sl of slices) {
     const y = sl.y;
     const yc = clamp(y, L.crotch, L.neckBase);
     sl.zc = (plan.frontAt(yc) + plan.backAt(yc)) / 2;
-    const list = sliceList(plan.torsoPrims, y);
-    const fn = (x, yy, z) => evalList(list, x, yy, z);
-    const al = sliceList(armList, y, 3);
-    const afn = al.length ? (x, yy, z) => evalList(al, x, yy, z) : null;
-    const o = [0, y, sl.zc];
-    const guess = plan.halfAt(yc);
+    const sec = plan.torsoAt(y);
+    const armHull = plan.armAt(y);
     sl.rb = new Float32Array(NA);
     sl.cap = new Float32Array(NA).fill(Infinity);
     for (let i = 0; i < NA; i++) {
       const th = thetaOf(i);
-      sl.rb[i] = list.length ? exitRadius(fn, o, th, guess) : 0;
-      if (afn && th > 0.35 && th < Math.PI - 0.35) sl.cap[i] = armEntry(afn, o, th, sl.rb[i]) - 0.6;
+      const dx = Math.sin(th), dz = Math.cos(th);
+      sl.rb[i] = sec ? rayHull(sec.hull, 0, sl.zc, dx, dz, 'exit') : 0;
+      if (armHull.length && th > 0.35 && th < Math.PI - 0.35) {
+        const e = rayHull(armHull, 0, sl.zc, dx, dz, 'entry');
+        if (e > sl.rb[i]) sl.cap[i] = e - 0.6;
+      }
     }
   }
   // 2) 가슴 높이에서 둘레가 옷 둘레가 되도록 여유 δ를 찾음(각도별 가중치 분배)
@@ -241,6 +228,7 @@ function makePolarLoft(slices) {
  */
 export function buildGarmentPlan(plan, body, garment, opts = {}) {
   const { L, arm } = plan;
+  const zS = plan.shoulderZc;
   const structure = opts.structure === 'structured' ? 'structured' : 'soft';
   const status = Object.fromEntries((opts.fit?.parts ?? []).map((p) => [p.part, p]));
 
@@ -268,16 +256,19 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
   // ── 어깨·소매
   const gHalf = garment.shoulderWidth / 2;
   const dropD = gHalf - plan.shX; // +: 드롭 숄더(솔기가 팔로 내려감)
-  const effSleeve = effectiveSleeveLength(body.shoulderWidth, garment); // 몸 어깨 끝점부터 소매 끝까지
+  // 몸 어깨 끝점부터 소매 끝까지. 치수 표 팔길이 대비 위치를 마네킹 팔에 옮김(손목에 맞는 소매는 마네킹 손목에서 끝남)
+  const armRatio = plan.armLength && body.armLength ? plan.armLength / body.armLength : 1;
+  const effSleeve = effectiveSleeveLength(body.shoulderWidth, garment) * armRatio;
   const sleeveR = garment.sleeveWidth / Math.PI; // 소매통 ×2 = 둘레
   const t0 = plan.armR * 0.75; // 어깨 끝점 ~ 관절 높이 차
-  const dirU = norm(sub(arm.E, arm.J));
-  const dirF = norm(sub(arm.W, arm.E));
   const handExtra = 7;
-  const tEnd = clamp(effSleeve - t0, 2, arm.upperLen + arm.foreLen + handExtra);
+  const tEnd = clamp(effSleeve - t0, 2, arm.wristT + handExtra);
   const short = tEnd < arm.upperLen + 2;
-  const pointAt = (t) => (t <= arm.upperLen ? add(arm.J, mul(dirU, t)) : add(arm.E, mul(dirF, t - arm.upperLen)));
-  const dirAt = (t) => (t <= arm.upperLen ? dirU : dirF);
+  // 팔 중심선(고리 중심을 이은 선, 팔꿈치 굽힘·벌림 그대로)을 따라감
+  const pointAt = (t) => arm.pointAt(t);
+  const dirAt = (t) => arm.dirAt(t);
+  /** 소매가 팔을 뚫지 않는 최소 반지름(손목까지만. 손은 소매 밖으로 나옴) */
+  const armClear = (t) => (t <= arm.wristT ? arm.radiusAt(t) + FABRIC + 0.25 : 0);
 
   let sleeveStart, sleeveShift = [0, 0, 0], pad = null, seam;
   const wristR = plan.armR * 0.5;
@@ -286,29 +277,32 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
     // 어깨 패드: 목옆점 → 옷 어깨 끝까지 거의 수평으로 서 있는 판
     const padY = L.shoulder + plan.armR * 0.12 + 0.6;
     const x0 = plan.neckR + 1.0, x1 = Math.max(gHalf, plan.shX - 1);
-    pad = roundBox([(x0 + x1) / 2, padY - 0.08 * (x1 - x0) * 0.5, -0.2], [(x1 - x0) / 2, 0.55, 5.6], 1.1, [0, 0, -4.5], { k: 0 });
+    pad = roundBox([(x0 + x1) / 2, padY - 0.08 * (x1 - x0) * 0.5, zS], [(x1 - x0) / 2, 0.55, 5.6], 1.1, [0, 0, -4.5], { k: 0 });
     // 소매는 패드 끝에 매달려 팔과 평행하게
     const sx = Math.max(arm.J[0], x1 - sleeveR * 0.75);
     sleeveShift = [sx - arm.J[0], 0, 0];
     sleeveStart = { t: 0, r: Math.max(sleeveR, plan.armR + 1.2) };
-    seam = [x1 + 0.6, padY, 0];
+    seam = [x1 + 0.6, padY, zS];
   } else {
     const seamT = Math.max(0, dropD); // 드롭 숄더면 솔기가 팔을 따라 dropD만큼 내려감
     sleeveStart = { t: seamT, r: Math.min(sleeveR * 1.04, plan.armR * 0.95 + 1.2) };
     const sp = pointAt(seamT);
-    seam = dropD > 0 ? [sp[0] + plan.armR * 0.95, sp[1] + 0.5, sp[2]] : [gHalf, L.shoulder + 0.5 + Math.max(0, -dropD) * 0.35, 0];
+    seam = dropD > 0 ? [sp[0] + plan.armR * 0.95, sp[1] + 0.5, sp[2]] : [gHalf, L.shoulder + 0.5 + Math.max(0, -dropD) * 0.35, zS];
   }
   // 소매 관: 솔기 → 겨드랑이 높이에서 소매통 → 소매 끝
   const tPit = Math.max(sleeveStart.t + 4, arm.upperLen * 0.28);
   const sleevePrims = [];
   const P = (t) => add(pointAt(t), sleeveShift);
-  const rAt = (t) => {
+  const rAt0 = (t) => {
     if (t <= tPit) return lerp(sleeveStart.r, Math.max(sleeveR * 1.04, sleeveStart.r), smooth(sleeveStart.t, tPit, t));
     return lerp(sleeveR * 1.04, cuffR, clamp((t - tPit) / Math.max(1, tEnd - tPit), 0, 1));
   };
+  const rAt = (t) => Math.max(rAt0(t), armClear(t));
+  // 굽은 팔을 따라가도록 4.5cm 남짓 간격 마디
   const knots = [sleeveStart.t, tPit];
-  if (tEnd > arm.upperLen) knots.push(arm.upperLen);
-  knots.push(tEnd + 2.5);
+  const tStop = tEnd + 2.5;
+  const nMid = Math.max(1, Math.ceil((tStop - tPit) / 4.5));
+  for (let k = 1; k <= nMid; k++) knots.push(tPit + ((tStop - tPit) * k) / nMid);
   for (let i = 1; i < knots.length; i++) {
     const a = knots[i - 1], b = knots[i];
     if (b <= a + 0.1) continue;
@@ -320,7 +314,7 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
   // ── 목둘레: 목 둘레 타원 기둥 + 앞이 깊게 파인 바닥선
   const nb = L.neckBase;
   const neckAx = plan.neckR + 1.5, neckAzB = plan.neckR + 1.6, neckAzF = plan.neckR + 4.2;
-  const neckZc = -1.2;
+  const neckZc = plan.neckZc;
   const neckRegion = (x, y, z) => {
     const dz = z - neckZc;
     const az = dz >= 0 ? neckAzF : neckAzB;
@@ -332,8 +326,6 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
     return Math.min(Math.max(dEll, yB - y), nb + 2.5 - y);
   };
 
-  const torsoBody = plan.torsoPrims;
-  const armBody = plan.prims.filter((p) => ARM_TAGS.has(p.tag) && !['palm', 'fingers', 'thumb'].includes(p.tag));
   const kJoin = 1.6;
 
   const bounds = (() => {
@@ -356,8 +348,6 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
     loftT,
     sleevePrims,
     pad,
-    armBody,
-    torsoBody,
     sleeveCut,
     neckRegion,
     hemY,
@@ -367,7 +357,7 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
     sleeveRange: { minY: sleeveMinY, maxY: sleeveMaxY, minX: sleeveMinX },
     slices,
     status,
-    sleeve: { tEnd, endP, endDir, pointAt: P, dirAt, tPit, short, sleeveR, start: sleeveStart.t },
+    sleeve: { tEnd, endP, endDir, pointAt: P, dirAt, tPit, short, sleeveR, start: sleeveStart.t, shift: sleeveShift },
     meta: {
       frontLift: round1(frontLift),
       backHemY: round1(backHemY),
@@ -424,7 +414,7 @@ function buildLabels({ plan, status, seam, slices, P, tEnd, tPit, sleeveR, front
 // ───────── SDF 장면(surfaceNets용) ─────────
 
 export function garmentScene(gp) {
-  const { loftT, sleevePrims, pad, armBody, torsoBody, sleeveCut, neckRegion, hemY, kJoin, torsoMinY, sleeveRange } = gp;
+  const { loftT, sleevePrims, pad, sleeveCut, neckRegion, hemY, kJoin, torsoMinY, sleeveRange } = gp;
   return {
     bounds: gp.bounds,
     prepare(cx, cy, cz, hd, band) {
@@ -432,26 +422,18 @@ export function garmentScene(gp) {
       const nearTorso = cy + hd >= torsoMinY - 2;
       const nearSleeve = cy + hd >= sleeveRange.minY && cy - hd <= sleeveRange.maxY && ax + hd >= sleeveRange.minX;
       if (!nearTorso && !nearSleeve) return null;
-      return {
-        torso: nearTorso,
-        sleeve: nearSleeve,
-        body: nearTorso ? cullList(torsoBody, cx, cy, cz, hd, band + FABRIC) : [],
-        arm: nearSleeve ? cullList(armBody, cx, cy, cz, hd, band + FABRIC) : [],
-      };
+      return { torso: nearTorso, sleeve: nearSleeve };
     },
     evalParts(ctx, x, y, z) {
       const ax = x < 0 ? -x : x;
       let tS = 1e3, tC = -1e3, sS = 1e3, sC = -1e3;
       if (ctx.torso) {
         tS = loftT.fn(ax, y, z);
-        // 단면 사이로 몸이 비치지 않게 부풀린 몸과 합침(이음새가 안 보이게 부드럽게)
-        if (ctx.body.length && tS < 3) tS = smin(tS, evalList(ctx.body, ax, y, z) - FABRIC, 0.8);
         if (pad) tS = smin(tS, evalPrim(pad, ax, y, z), 0.8);
         tC = Math.max(hemY(z) - y, -neckRegion(ax, y, z));
       }
       if (ctx.sleeve) {
-        for (const p of sleevePrims) sS = Math.min(sS, evalPrim(p, ax, y, z));
-        if (ctx.arm.length && sS < 3) sS = smin(sS, evalList(ctx.arm, ax, y, z) - FABRIC, 0.8);
+        for (const p of sleevePrims) sS = smin(sS, evalPrim(p, ax, y, z), 0.6);
         sC = sleeveCut(ax, y, z);
       }
       const dT = Math.max(tS, tC), dS = Math.max(sS, sC);
@@ -494,26 +476,21 @@ export function applyWrinkles(mesh, gp) {
     const i = clamp(Math.round((th / Math.PI) * NAm), 0, NAm);
     return s.rg[i] - s.rb[i] - FABRIC;
   };
-  /** 소매 축 기준 좌표: t(솔기 쪽에서 축 방향 거리), φ(축 둘레 각), 축까지 거리 */
-  const upperLen = gp.plan.arm.upperLen;
-  const sleeveCoord = (x, y, z) => {
-    const base = sl.pointAt(0);
-    let t = dot([x - base[0], y - base[1], z - base[2]], sl.dirAt(0));
-    if (t > upperLen) {
-      const e = sl.pointAt(upperLen);
-      t = upperLen + dot([x - e[0], y - e[1], z - e[2]], sl.dirAt(upperLen + 1));
-    }
-    const c = sl.pointAt(clamp(t, 0, sl.tEnd));
-    const r = [x - c[0], y - c[1], z - c[2]];
-    return { t, phi: Math.atan2(r[2], r[0]), dist: Math.hypot(r[0], r[1], r[2]) };
+  /** 소매 축 기준 좌표: t(어깨 관절에서 팔 중심선을 따라 잰 거리), φ(축 둘레 각), 축까지 거리 */
+  const shift = sl.shift ?? [0, 0, 0];
+  const sleeveCoord = (x, y, z) => gp.plan.arm.project([x - shift[0], y - shift[1], z - shift[2]]);
+  /** 이 점이 소매 쪽 표면인지(몸판 표면보다 소매 관에 더 가까움) */
+  const onSleeve = (ax, y, z) => {
+    let dS = 1e3;
+    for (const p of gp.sleevePrims) dS = Math.min(dS, evalPrim(p, ax, y, z));
+    return Math.abs(dS) < Math.abs(gp.loftT.fn(ax, y, z)) + 0.3;
   };
 
-  const field = (x, y, z) => {
+  const field = (x, y, z, inSleeve) => {
     const ax = Math.abs(x);
     let h = 0;
-    const sc = sleeveCoord(ax, y, z);
-    const inSleeve = sc.dist < sl.sleeveR * 1.6 + 2 && sc.t > sl.start - 1 && ax > gp.plan.shX * 0.75;
     if (inSleeve) {
+      const sc = sleeveCoord(ax, y, z);
       const u = clamp((sc.t - sl.start) / Math.max(1, sl.tEnd - sl.start), 0, 1);
       // 소매통 여유: 소매를 따라 세로로 늘어지는 주름(소매 끝으로 갈수록 깊게, 축 둘레로 불규칙하게)
       if (sleeveLoose) h += 0.5 * sleeveLoose * (0.3 + 0.7 * u) * Math.sin(sc.phi * 3 + 1.4 * Math.sin(sc.phi * 2 + sc.t * 0.25) + 0.6);
@@ -542,11 +519,12 @@ export function applyWrinkles(mesh, gp) {
   const e = 0.35;
   for (let v = 0; v < nv; v++) {
     const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
-    const h = field(x, y, z);
+    const inS = onSleeve(Math.abs(x), y, z);
+    const h = field(x, y, z, inS);
     if (h === 0) continue;
-    const gx = (field(x + e, y, z) - h) / e;
-    const gy = (field(x, y + e, z) - h) / e;
-    const gz = (field(x, y, z + e) - h) / e;
+    const gx = (field(x + e, y, z, inS) - h) / e;
+    const gy = (field(x, y + e, z, inS) - h) / e;
+    const gz = (field(x, y, z + e, inS) - h) / e;
     let nx = N[v * 3], ny = N[v * 3 + 1], nz = N[v * 3 + 2];
     const gn = gx * nx + gy * ny + gz * nz;
     const tx = gx - gn * nx, ty = gy - gn * ny, tz = gz - gn * nz;
