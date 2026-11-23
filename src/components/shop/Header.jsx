@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react';
+import { navigate } from '../../lib/shop/router.js';
+
+/** 온미 상단 헤더: 로고, 검색창, 사진 검색(준비 중), 장바구니, 마이페이지 */
+export default function Header({ user, cartCount, query, onSearch }) {
+  const [text, setText] = useState(query ?? '');
+  useEffect(() => setText(query ?? ''), [query]);
+
+  const submit = (e) => {
+    e.preventDefault();
+    onSearch(text.trim());
+    navigate('/');
+  };
+
+  return (
+    <header className="onme-header">
+      <div className="onme-header-inner">
+        <a href="#/" className="logo" aria-label="온미 홈">
+          <span className="logo-en">ONME</span>
+          <span className="logo-ko">온미</span>
+        </a>
+        <form className="search" role="search" onSubmit={submit}>
+          <input
+            type="search"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (!e.target.value) onSearch('');
+            }}
+            placeholder="브랜드, 상품명, 색상 검색 (예: 네이비 셔츠)"
+            aria-label="상품 검색"
+          />
+          <button type="submit" className="icon-btn" aria-label="검색">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+          </button>
+        </form>
+        <nav className="header-actions" aria-label="내 메뉴">
+          <button type="button" className="header-link photo" disabled title="사진으로 비슷한 옷 찾기 — 준비 중">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
+            <span>사진검색</span>
+          </button>
+          <a href="#/cart" className="header-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 7h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z" />
+              <path d="M9 7V6a3 3 0 0 1 6 0v1" />
+            </svg>
+            <span>장바구니</span>
+            {cartCount > 0 && <b className="count">{cartCount}</b>}
+          </a>
+          <a href="#/my" className="header-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8.5" r="3.8" />
+              <path d="M4.5 20c1.2-4 4.2-5.8 7.5-5.8s6.3 1.8 7.5 5.8" />
+            </svg>
+            <span>{user ? user.username : '마이'}</span>
+          </a>
+        </nav>
+      </div>
+    </header>
+  );
+}

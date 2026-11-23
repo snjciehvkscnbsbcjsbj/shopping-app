@@ -5,8 +5,12 @@ export function productName(p) {
   return p?.display?.name ?? p?.naver?.title?.replace(/<[^>]+>/g, '') ?? p?.id ?? '';
 }
 
+const PLACEHOLDER = /^https?:\/\/(www\.)?example\.com\//;
+
+/** 구매 링크. 샘플 상품의 example.com 자리표시 주소는 빈 값 */
 export function productLink(p) {
-  return p?.link ?? p?.naver?.link ?? '';
+  const href = p?.link ?? p?.naver?.link ?? '';
+  return PLACEHOLDER.test(href) ? '' : href;
 }
 
 export function productBrand(p) {
@@ -23,7 +27,7 @@ export function hasFitMeasurements(p) {
 /** 상품 이미지 주소. 샘플 상품의 example.com 자리표시 주소는 실제 이미지가 없으므로 빈 값 */
 export function productImage(p) {
   const src = p?.image ?? p?.naver?.image ?? '';
-  return /^https?:\/\/(www\.)?example\.com\//.test(src) ? '' : src;
+  return PLACEHOLDER.test(src) ? '' : src;
 }
 
 export function productPrice(p) {

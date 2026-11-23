@@ -150,7 +150,11 @@ export default function FitPanel({
               에서 확인하세요.
             </p>
           ) : (
-            <p className="note">공개 데이터셋 예시 상품이라 구매 링크·재고 정보가 없습니다. 가격은 예시, 실측은 표준 사이즈표 추정값입니다.</p>
+            <p className="note">
+              {isDatasetProduct(product)
+                ? '공개 데이터셋 예시 상품이라 구매 링크·재고 정보가 없습니다. 가격은 예시, 실측은 표준 사이즈표 추정값입니다.'
+                : '개발용 샘플 상품이라 구매 링크가 없습니다.'}
+            </p>
           )}
         </>
       )}

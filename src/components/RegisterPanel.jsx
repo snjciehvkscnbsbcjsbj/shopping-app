@@ -78,7 +78,8 @@ export default function RegisterPanel({ catalog }) {
     const onMessage = (e) => {
       if (e.source !== window.opener || e.data?.type !== MSG_DATA || received) return;
       received = true;
-      window.history.replaceState(null, '', window.location.pathname);
+      // ?import=… 만 지우고 화면 주소(#/my/admin)는 유지
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
       loadDraft({ raw: e.data.raw }, 'bookmarklet');
     };
     window.addEventListener('message', onMessage);
