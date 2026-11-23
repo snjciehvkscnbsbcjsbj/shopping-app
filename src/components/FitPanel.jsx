@@ -59,7 +59,7 @@ export default function FitPanel({
           {hasFitMeasurements(product) && size?.measurements && (
             <p className="garment-spec">
               실측 — 어깨 {size.measurements.shoulderWidth} · 가슴단면 {size.measurements.chestHalf} · 총장{' '}
-              {size.measurements.totalLength} · 소매 {size.measurements.sleeveLength} · 소매통 {size.measurements.sleeveWidth} (cm)
+              {size.measurements.totalLength} · 소매 {size.measurements.sleeveLength} · 소매통 {size.measurements.sleeveWidth ?? '정보 없음'} (cm)
             </p>
           )}
 

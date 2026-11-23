@@ -75,6 +75,7 @@ button.link { border: 0; background: none; color: #2563eb; cursor: pointer; font
 .fit-list li.tight { border-left-color: #e5484d; }
 .fit-list li.loose { border-left-color: #3b82f6; }
 .fit-list li.fit { border-left-color: #9ca3af; }
+.fit-list li.unknown { border-left-color: #d1d5db; border-left-style: dashed; color: #6b7280; }
 .badge { display: inline-block; font-size: 12px; font-weight: 600; margin-right: 8px; }
 .fit-list li.tight .badge { color: #c62828; }
 .fit-list li.loose .badge { color: #1d4ed8; }
@@ -129,6 +130,8 @@ button.link { border: 0; background: none; color: #2563eb; cursor: pointer; font
 .tag3d.loose .dot, .tag3d.loose::before { background: #3b82f6; }
 .tag3d.fit span { background: #f2f3f5; border-color: #9ca3af; color: #4b5563; }
 .tag3d.fit .dot, .tag3d.fit::before { background: #9ca3af; }
+.tag3d.unknown span { background: #fff; border-color: #c4c8cf; border-style: dashed; color: #6b7280; }
+.tag3d.unknown .dot, .tag3d.unknown::before { background: #c4c8cf; }
 .tag3d.lift span { background: #fff7ed; border-color: #f59e0b; color: #b45309; }
 .tag3d.lift .dot, .tag3d.lift::before { background: #f59e0b; }
 

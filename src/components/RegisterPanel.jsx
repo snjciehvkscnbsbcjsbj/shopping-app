@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { bookmarkletHref, IMPORT_QUERY, MSG_READY, MSG_DATA } from '../lib/productImport/bookmarklet.js';
 import { SIZE_CHART_STATUS } from '../lib/productImport/normalize.js';
 import { FIELD_LABELS } from '../lib/productImport/sizeTable.js';
-import { CATEGORIES, fieldsFor, validateDraft } from '../lib/productImport/toProduct.js';
+import { CATEGORIES, fieldsFor, validateDraft, autoSaveCheck } from '../lib/productImport/toProduct.js';
 import { productName, productBrand, hasFitMeasurements } from '../lib/catalog.js';
 
 const FIT_TYPES = { slim: '슬림', regular: '레귤러', 'semi-over': '세미오버', oversized: '오버사이즈' };
@@ -50,9 +50,19 @@ export default function RegisterPanel({ catalog }) {
       setDraft(d);
       setShowAllImages(false);
       setMessage({ kind: 'ok', text: `불러왔습니다. 실측: ${SIZE_CHART_STATUS[d.sizeChart.status]}` });
+      let ready = d;
       // 상의 실측표가 이미지면 바로 AI로 읽기
       if (d.category === 'top' && d.sizeChart.status === 'image' && d.sizeChart.imageUrls?.length) {
-        await readChart(d, { category: d.category, imageUrl: d.sizeChart.imageUrls[0] });
+        ready = await readChart(d, { category: d.category, imageUrl: d.sizeChart.imageUrls[0] });
+      }
+      // 북마클릿: 필요한 값이 다 있으면 확인 없이 바로 저장, 빠진 값이 있으면 편집 화면 그대로
+      if (via === 'bookmarklet' && ready) {
+        const check = autoSaveCheck(ready);
+        if (check.ok) await save(ready, { auto: true });
+        else {
+          const why = check.missing.length ? check.missing.join(', ') : validateDraft(ready).join(' ');
+          setMessage({ kind: 'info', text: `빠진 값이 있어 저장하지 않았습니다: ${why.replace(/\.?$/, '.')} 채운 뒤 저장해 주세요.` });
+        }
       }
     } catch (e) {
       setMessage({ kind: 'error', text: e.message });
@@ -90,16 +100,19 @@ export default function RegisterPanel({ catalog }) {
     try {
       const r = await postJson('/api/products/read-chart', source);
       if (!r.sizes?.length) throw new Error('표에서 사이즈별 실측을 찾지 못했습니다. 다른 이미지를 고르거나 직접 입력해 주세요.');
-      setDraft({
+      const next = {
         ...base,
         sizes: r.sizes,
-        sizeChart: { ...base.sizeChart, status: 'image', source: 'vision', model: r.model, extractedAt: r.extractedAt },
+        sizeChart: { ...base.sizeChart, status: 'image', source: 'vision', model: r.model, extractedAt: r.extractedAt, labelsGuessed: false },
         verified: false,
-      });
+      };
+      setDraft(next);
       setMessage({ kind: 'ok', text: `AI가 ${r.sizes.length}개 사이즈를 읽었습니다(${r.model}${r.cached ? ', 캐시' : ''}). 값을 확인해 주세요.` });
+      return next;
     } catch (e) {
       setDraft(base);
       setMessage({ kind: 'error', text: e.message });
+      return null;
     } finally {
       setBusy('');
     }
@@ -134,12 +147,18 @@ export default function RegisterPanel({ catalog }) {
     await readChart({ ...draft, sizeChart: { ...draft.sizeChart, status: 'image' } }, { category: 'top', imageBase64: dataUrl, mime: file.type });
   };
 
-  const save = async () => {
-    const errors = validateDraft(draft);
+  async function save(target = draft, { auto = false } = {}) {
+    const errors = validateDraft(target);
     if (errors.length) return setMessage({ kind: 'error', text: errors.join(' ') });
     setBusy('save');
     try {
-      const r = await postJson('/api/products/save', { draft });
+      const r = await postJson('/api/products/save', { draft: target });
+      if (auto) {
+        // 자동 저장: 편집 화면은 닫고 짧게 알림만
+        setDraft(null);
+        setMessage({ kind: 'ok', text: '저장됨' });
+        return;
+      }
       set({ id: r.product.id });
       setMessage({
         kind: 'ok',
@@ -341,7 +360,7 @@ export default function RegisterPanel({ catalog }) {
             실측 값을 원본과 대조해 확인했어요
           </label>
           <div className="row">
-            <button type="button" className="primary" onClick={save} disabled={Boolean(busy)}>
+            <button type="button" className="primary" onClick={() => save()} disabled={Boolean(busy)}>
               {busy === 'save' ? '저장 중…' : 'products.json에 저장'}
             </button>
             {busy && busy !== 'save' && <span className="hint">처리 중…</span>}

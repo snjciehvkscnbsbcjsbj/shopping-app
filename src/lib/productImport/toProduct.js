@@ -48,6 +48,32 @@ export function validateDraft(draft) {
   return errors;
 }
 
+/**
+ * 북마클릿으로 불러온 초안을 사람 확인 없이 바로 저장해도 되는지.
+ * - 상의(아우터 포함): 상품명·가격·사이즈 이름, 그리고 모든 사이즈에 어깨너비·가슴단면·총장·소매길이
+ * - 하의·신발: 상품명·브랜드·가격·색상 (실측은 보지 않음)
+ * 빠진 항목은 missing에 담아 편집 화면 안내에 씀.
+ */
+export function autoSaveCheck(draft) {
+  const missing = [];
+  const filled = (v) => String(v ?? '').trim() !== '';
+  if (!filled(draft?.name)) missing.push('상품명');
+  if (!filled(draft?.price) || !(Number(draft.price) >= 0)) missing.push('가격');
+  if (draft?.category === 'top' || draft?.category === 'outer') {
+    const sizes = draft.sizes ?? [];
+    if (!sizes.length || draft.sizeChart?.labelsGuessed || sizes.some((s) => !filled(s.label))) missing.push('사이즈 이름');
+    const ready = (s) => isFitReadyTop(Object.fromEntries(TOP_FIELDS.map((f) => [f, parseNumber(s.measurements?.[f])])));
+    if (!sizes.length || !sizes.every(ready)) missing.push('실측(어깨너비·가슴단면·총장·소매길이)');
+  } else if (draft?.category === 'bottom' || draft?.category === 'shoes') {
+    if (!filled(draft.brand)) missing.push('브랜드');
+    if (!filled(draft.color)) missing.push('색상');
+  } else {
+    missing.push('카테고리');
+  }
+  const ok = !missing.length && !validateDraft(draft).length;
+  return { ok, missing };
+}
+
 /** 초안 → 상품. now는 테스트용으로 주입 가능 */
 export function draftToProduct(draft, { now = new Date() } = {}) {
   const fields = fieldsFor(draft.category);

@@ -18,6 +18,7 @@ const LABEL_STYLE = {
   tight: { fill: '#fdecec', stroke: '#e5484d', text: '#b42318' },
   loose: { fill: '#e8f0fe', stroke: '#3b82f6', text: '#1d4ed8' },
   fit: { fill: '#f2f3f5', stroke: '#9ca3af', text: '#4b5563' },
+  unknown: { fill: '#ffffff', stroke: '#c4c8cf', text: '#6b7280' },
 };
 /** 화면에서 보장할 최소 글자 크기 (px) */
 const MIN_LABEL_PX = 12.5;

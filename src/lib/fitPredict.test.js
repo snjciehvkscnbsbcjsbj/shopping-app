@@ -147,7 +147,7 @@ describe('josa', () => {
 
 describe('샘플 상품 데이터', () => {
   const products = readJson('../../data/products.json').products;
-  const tops = products.filter((p) => p.category === 'top');
+  const tops = products.filter((p) => p.category === 'top' && p.source === 'sample'); // 직접 등록한 상품(collected)은 제외
   test('상의는 S~XL 실측 5개 항목과 어깨 구조를 가짐', () => {
     assert.ok(tops.length >= 5);
     for (const p of tops) {

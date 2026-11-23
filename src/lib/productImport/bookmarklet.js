@@ -64,6 +64,57 @@ export function pageCollector(appOrigin) {
     });
     if (rows.length >= 2 && tables.length < 20) tables.push(rows);
   });
+  // 색상·사이즈 옵션: 화면에 이미 그려진 글자만 읽음(옵션 창을 열거나 클릭하지 않음)
+  var short = function (el) {
+    var t = clean(el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || el.getAttribute('alt') || '');
+    return t.length && t.length <= 30 ? t : '';
+  };
+  var push = function (list, t, max) {
+    if (t && list.indexOf(t) < 0 && list.length < max) list.push(t);
+  };
+  var COLOR_KEY = /colou?r|컬러|색상/i;
+  var SIZE_KEY = /size|사이즈/i;
+  var keyOf = function (el) {
+    return [el.getAttribute('class'), el.getAttribute('aria-label'), el.getAttribute('data-testid'), el.getAttribute('name'), el.id]
+      .filter(Boolean)
+      .join(' ');
+  };
+  var colorHints = { selected: [], labeled: [], listed: [] };
+  var sizeHints = [];
+  d.querySelectorAll('select').forEach(function (s) {
+    var label = keyOf(s) + ' ' + clean(s.options[0] ? s.options[0].textContent : '');
+    if (COLOR_KEY.test(label)) {
+      if (s.selectedIndex > 0) push(colorHints.selected, clean(s.options[s.selectedIndex].textContent), 5);
+      Array.prototype.forEach.call(s.options, function (o, i) {
+        if (i > 0) push(colorHints.listed, clean(o.textContent), 20);
+      });
+    }
+  });
+  var COLOR_LABEL = /^(컬러|색상|colou?r)\s*[:：]?\s*(.{1,25})$/i;
+  d.querySelectorAll('span,div,p,dt,dd,li,label,strong,em,button').forEach(function (el) {
+    if (el.children.length > 2) return;
+    var t = clean(el.textContent);
+    if (!t || t.length > 40) return;
+    var m = t.match(COLOR_LABEL);
+    if (m && !/선택|select/i.test(m[2])) push(colorHints.labeled, m[2], 5);
+  });
+  d.querySelectorAll('[class],[aria-label],[data-testid]').forEach(function (box) {
+    var k = keyOf(box);
+    var isColor = COLOR_KEY.test(k);
+    var isSize = !isColor && SIZE_KEY.test(k);
+    if (!isColor && !isSize) return;
+    box.querySelectorAll('li,button,[role="option"],[role="radio"],label,a').forEach(function (it) {
+      var t = short(it);
+      if (!t) return;
+      if (isSize) return push(sizeHints, t, 40);
+      var on =
+        it.getAttribute('aria-selected') === 'true' ||
+        it.getAttribute('aria-checked') === 'true' ||
+        it.getAttribute('aria-pressed') === 'true' ||
+        /(^|[\s_-])(selected|active|checked|on)([\s_-]|$)/i.test(it.getAttribute('class') || '');
+      push(on ? colorHints.selected : colorHints.listed, t, on ? 5 : 20);
+    });
+  });
   var images = [];
   Array.prototype.forEach.call(d.images, function (im) {
     var src = im.currentSrc || im.src || '';
@@ -81,6 +132,8 @@ export function pageCollector(appOrigin) {
       breadcrumbs: crumbs,
       tables: tables,
       images: images,
+      colorHints: colorHints,
+      sizeHints: sizeHints,
     }),
   );
 

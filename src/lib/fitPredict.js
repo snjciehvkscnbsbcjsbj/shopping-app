@@ -2,8 +2,8 @@
 // 순수 함수만 있음 (외부 API·DOM 없음).
 
 /** 판정 결과 */
-export const FIT = { TIGHT: 'tight', FIT: 'fit', LOOSE: 'loose' };
-export const FIT_LABEL = { tight: '끼임', fit: '적당', loose: '여유' };
+export const FIT = { TIGHT: 'tight', FIT: 'fit', LOOSE: 'loose', UNKNOWN: 'unknown' };
+export const FIT_LABEL = { tight: '끼임', fit: '적당', loose: '여유', unknown: '정보 없음' };
 
 /**
  * 부위별 판정 기준 (cm). 각 부위의 diff를 계산해서
@@ -53,7 +53,7 @@ export const FIT_TAG = {
   chest: { tight: '가슴 끼임', fit: '가슴 적당', loose: '가슴 여유' },
   length: { tight: '총장 짧음', fit: '총장 적당', loose: '총장 김' },
   sleeveLength: { tight: '소매 짧음', fit: '소매길이 적당', loose: '소매 김' },
-  sleeveWidth: { tight: '소매통 끼임', fit: '소매통 적당', loose: '소매통 여유' },
+  sleeveWidth: { tight: '소매통 끼임', fit: '소매통 적당', loose: '소매통 여유', unknown: '소매통 정보 없음' },
 };
 
 /**
@@ -135,11 +135,24 @@ export function predictFit(body, garment, options = {}) {
     chest: [garment.chestHalf * 2 - body.chestCirc, loosen(thresholds.chest)],
     length: [garment.totalLength - (body.torsoLength + IDEAL_LENGTH_OFFSET), thresholds.length],
     sleeveLength: [effSleeve - idealSleeve, thresholds.sleeveLength],
-    sleeveWidth: [garment.sleeveWidth * 2 - body.armCirc, loosen(thresholds.sleeveWidth)],
+    sleeveWidth: [isNum(garment.sleeveWidth) ? garment.sleeveWidth * 2 - body.armCirc : null, loosen(thresholds.sleeveWidth)],
   };
 
   const parts = PART_ORDER.map((part) => {
     const [diff, t] = diffs[part];
+    if (diff == null) {
+      // 실측표에 없는 항목(주로 소매통): 판정하지 않고 '정보 없음'
+      return {
+        part,
+        label: PART_LABEL[part],
+        status: FIT.UNKNOWN,
+        statusLabel: FIT_LABEL.unknown,
+        tag: FIT_TAG[part].unknown ?? `${PART_LABEL[part]} 정보 없음`,
+        severity: 0,
+        diff: null,
+        message: `${PART_LABEL[part]}: 실측표에 ${PART_LABEL[part]} 값이 없어 판정하지 않았어요.`,
+      };
+    }
     const status = classify(diff, t);
     const label = PART_LABEL[part];
     const over = status === FIT.TIGHT ? t.tight - diff : status === FIT.LOOSE ? diff - t.loose : 0;
@@ -175,11 +188,31 @@ function summarize(parts) {
   return `${loose}에 여유가 있어요.`;
 }
 
-const TOP_KEYS = ['shoulderWidth', 'chestHalf', 'totalLength', 'sleeveLength', 'sleeveWidth'];
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
-/** 사이즈 실측이 핏 예측에 필요한 다섯 항목을 모두 갖췄는지 */
+/** 핏 예측에 꼭 필요한 네 항목. 소매통은 없으면 '정보 없음'으로 판정하고 3D는 추정값으로 그림 */
+const REQUIRED_TOP_KEYS = ['shoulderWidth', 'chestHalf', 'totalLength', 'sleeveLength'];
+
+/** 사이즈 실측이 핏 예측에 필요한 네 항목(어깨·가슴단면·총장·소매길이)을 갖췄는지 */
 export function hasTopMeasurements(m) {
-  return Boolean(m) && TOP_KEYS.every((k) => typeof m[k] === 'number' && Number.isFinite(m[k]));
+  return Boolean(m) && REQUIRED_TOP_KEYS.every((k) => isNum(m[k]));
+}
+
+/** 가슴단면 대비 소매통 비율 (핏 타입별). 일반 티셔츠·맨투맨 실측표 평균에 맞춘 대략값 */
+export const SLEEVE_WIDTH_RATIO = { slim: 0.33, regular: 0.36, 'semi-over': 0.38, oversized: 0.4 };
+
+/** 소매통 추정(cm, 단면): 가슴단면 × 핏 타입 비율. 3D 옷 그리기용이며 핏 판정에는 쓰지 않음 */
+export function estimateSleeveWidth(chestHalf, fitType = 'regular') {
+  if (!isNum(chestHalf)) return null;
+  const ratio = SLEEVE_WIDTH_RATIO[fitType] ?? SLEEVE_WIDTH_RATIO.regular;
+  return Math.round(chestHalf * ratio * 10) / 10;
+}
+
+/** 3D 옷에 넘길 실측: 소매통이 없으면 추정값을 채우고 sleeveWidthEstimated 표시 */
+export function garmentForDrawing(m, fitType) {
+  if (!hasTopMeasurements(m)) return undefined;
+  if (isNum(m.sleeveWidth)) return m;
+  return { ...m, sleeveWidth: estimateSleeveWidth(m.chestHalf, fitType), sleeveWidthEstimated: true };
 }
 
 /** 상품의 모든 사이즈에 대해 판정. 실측이 없거나 덜 채워진 사이즈는 건너뜀 */

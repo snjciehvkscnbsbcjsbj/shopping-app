@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import axesData from '../data/bodyAxes.json';
 import catalog from '../data/products.json';
 import { computeMeasurements, defaultBodyInput, clampMeasurement } from './lib/bodyMeasurements.js';
-import { predictFit, recommendSize, hasTopMeasurements } from './lib/fitPredict.js';
+import { predictFit, recommendSize, hasTopMeasurements, garmentForDrawing } from './lib/fitPredict.js';
 import { garmentColor } from './lib/colors.js';
 import BodyForm from './components/BodyForm.jsx';
 import Mannequin from './components/Mannequin.jsx';
@@ -61,10 +61,11 @@ export default function App() {
   const recommended = useMemo(() => (fitReady ? recommendSize(body, product) : null), [body, product, fitReady]);
   const activeSize = sizeLabel ?? recommended ?? product?.sizes[0]?.label;
   const activeMeasurements = fitReady ? product.sizes.find((s) => s.label === activeSize)?.measurements : undefined;
-  const garment = hasTopMeasurements(activeMeasurements) ? activeMeasurements : undefined;
+  // 핏 판정은 실측표 그대로(소매통이 없으면 '정보 없음'), 3D 옷은 빠진 소매통을 추정해서 그림
+  const garment = useMemo(() => garmentForDrawing(activeMeasurements, product?.fitType), [activeMeasurements, product]);
   const fit = useMemo(
-    () => (garment && 'chestHalf' in garment ? predictFit(body, garment, { stretch: product.fabric?.stretch }) : null),
-    [body, garment, product],
+    () => (hasTopMeasurements(activeMeasurements) ? predictFit(body, activeMeasurements, { stretch: product.fabric?.stretch }) : null),
+    [body, activeMeasurements, product],
   );
 
   const shape = useMemo(

@@ -4,10 +4,10 @@ import { parseSizeTable, pickSizeTable, parseNumber, isFitReadyTop } from './siz
 import { normalizeImport, classify, cleanProductName, productNoOf, shopOf } from './normalize.js';
 import { guessColor, guessFitType, guessShoulderStructure } from './estimate.js';
 import { extractFromHtml } from './htmlExtract.js';
-import { draftToProduct, upsertProduct, validateDraft, productIdOf } from './toProduct.js';
+import { draftToProduct, upsertProduct, validateDraft, productIdOf, autoSaveCheck } from './toProduct.js';
 import { bookmarkletHref, pageCollector } from './bookmarklet.js';
 import { hasFitMeasurements, productName, productLink } from '../catalog.js';
-import { hasTopMeasurements } from '../fitPredict.js';
+import { hasTopMeasurements, predictFit, estimateSleeveWidth, garmentForDrawing } from '../fitPredict.js';
 import { parseModelJson, modelTableToSizes, readImageWithFallback } from '../../../api/_lib/sizeChartVision.js';
 import importHandler from '../../../api/products/import.js';
 import readChartHandler from '../../../api/products/read-chart.js';
@@ -76,10 +76,57 @@ describe('실측표 글자 읽기', () => {
     assert.equal(parseNumber(''), null);
   });
 
-  test('핏 예측은 다섯 항목이 모두 있을 때만', () => {
-    assert.equal(isFitReadyTop({ shoulderWidth: 48, chestHalf: 53, totalLength: 68, sleeveLength: 21, sleeveWidth: null }), false);
-    assert.equal(hasTopMeasurements({ shoulderWidth: 48, chestHalf: 53, totalLength: 68, sleeveLength: 21, sleeveWidth: null }), false);
-    assert.equal(hasTopMeasurements({ shoulderWidth: 48, chestHalf: 53, totalLength: 68, sleeveLength: 21, sleeveWidth: 20 }), true);
+  test('핏 예측은 어깨·가슴단면·총장·소매길이 네 항목이면 됨 (소매통은 없어도 됨)', () => {
+    const four = { shoulderWidth: 48, chestHalf: 53, totalLength: 68, sleeveLength: 21, sleeveWidth: null };
+    assert.equal(isFitReadyTop(four), true);
+    assert.equal(hasTopMeasurements(four), true);
+    assert.equal(hasTopMeasurements({ ...four, sleeveWidth: 20 }), true);
+    assert.equal(isFitReadyTop({ ...four, sleeveLength: null }), false);
+    assert.equal(hasTopMeasurements({ ...four, chestHalf: undefined }), false);
+  });
+
+  test('행에 사이즈 이름 칸이 없고 첫 열 표가 따로 있으면 그 표의 이름을 씀', () => {
+    const labels = [['cm'], ['M'], ['L'], ['XL'], ['XXL']];
+    const values = [
+      ['총장', '어깨너비', '가슴단면', '소매길이'],
+      ['68', '50', '55', '60'],
+      ['70', '52', '57', '61'],
+      ['72', '54', '59', '62'],
+      ['74', '56', '61', '63'],
+    ];
+    const r = pickSizeTable([labels, values], 'top');
+    assert.deepEqual(r.sizes.map((s) => s.label), ['M', 'L', 'XL', 'XXL']);
+    assert.deepEqual(r.sizes[0].measurements, { shoulderWidth: 50, chestHalf: 55, totalLength: 68, sleeveLength: 60, sleeveWidth: null });
+    assert.deepEqual(r.raw[1], ['M', '68', '50', '55', '60']);
+  });
+
+  test('머리글에 모서리 칸이 있는데 행이 한 칸 짧으면 사이즈 옵션 글자로 이름을 채움', () => {
+    const t = [
+      ['사이즈', '총장', '어깨너비', '가슴단면', '소매길이'],
+      ['68', '50', '55', '60'],
+      ['70', '52', '57', '61'],
+    ];
+    const r = pickSizeTable([t], 'top', { sizeHints: ['M', 'L'] });
+    assert.deepEqual(r.sizes.map((s) => s.label), ['M', 'L']);
+    assert.equal(r.sizes[1].measurements.totalLength, 70);
+    // 이름을 못 찾으면 사이즈1… 로 두고 표시
+    const g = parseSizeTable(t, 'top');
+    assert.deepEqual(g.sizes.map((s) => s.label), ['사이즈1', '사이즈2']);
+    assert.equal(g.labelsFrom, 'none');
+  });
+
+  test('머리글에 모서리 칸만 빠지고 행에는 사이즈 이름이 있으면 칸을 맞춤', () => {
+    const r = parseSizeTable(
+      [
+        ['총장', '어깨너비', '가슴단면', '소매길이'],
+        ['M', '68', '50', '55', '60'],
+        ['L', '70', '52', '57', '61'],
+      ],
+      'top',
+    );
+    assert.deepEqual(r.sizes.map((s) => s.label), ['M', 'L']);
+    assert.equal(r.sizes[0].measurements.totalLength, 68);
+    assert.equal(r.sizes[0].measurements.sleeveLength, 60);
   });
 });
 
@@ -246,6 +293,81 @@ describe('products.json 반영', () => {
     assert.ok(validateDraft({ ...base, url: 'ftp://x' }).length);
     assert.ok(validateDraft({ ...base, sizes: [{ label: 'M' }, { label: 'M' }] }).length);
     assert.equal(productIdOf({ url: 'https://www.musinsa.com/products/42424242' }), 'collected-musinsa-42424242');
+  });
+});
+
+describe('색상·자동 저장', () => {
+  const page = (extra) => ({
+    url: 'https://www.musinsa.com/products/555',
+    jsonLd: [{ '@type': 'Product', name: '베이직 긴소매 티셔츠', brand: { name: 'B' }, offers: { price: '29000' } }],
+    breadcrumbs: ['상의', '긴소매 티셔츠'],
+    tables: [
+      [
+        ['cm', '총장', '어깨너비', '가슴단면', '소매길이'],
+        ['M', '68', '50', '55', '60'],
+        ['L', '70', '52', '57', '61'],
+      ],
+    ],
+    ...extra,
+  });
+
+  test('선택된 색상 옵션 → 없으면 색상 목록 첫 번째, colorHex 추정', () => {
+    let d = normalizeImport(page({ colorHints: { selected: ['NAVY'], listed: ['BLACK', 'NAVY'] } }));
+    assert.equal(d.color, '네이비');
+    assert.equal(d.colorHex, '#26324b');
+    d = normalizeImport(page({ colorHints: { listed: ['멜란지 그레이', '블랙'] } }));
+    assert.equal(d.color, '멜란지');
+    assert.ok(d.colorHex);
+    d = normalizeImport(page({ colorHints: { labeled: ['차콜'] } }));
+    assert.equal(d.color, '차콜');
+    // 표준 이름으로 못 바꾸면 옵션 글자 그대로, 색 코드는 비움
+    d = normalizeImport(page({ colorHints: { selected: ['DUSK'] } }));
+    assert.equal(d.color, 'DUSK');
+    assert.equal(d.colorHex, '');
+  });
+
+  test('상의: 상품명·가격·사이즈 이름·실측 4개가 다 있으면 자동 저장', () => {
+    const d = normalizeImport(page({}));
+    assert.deepEqual(autoSaveCheck(d), { ok: true, missing: [] });
+    const noPrice = autoSaveCheck({ ...d, price: null });
+    assert.equal(noPrice.ok, false);
+    assert.deepEqual(noPrice.missing, ['가격']);
+    const missingSleeve = autoSaveCheck({ ...d, sizes: [d.sizes[0], { label: 'L', measurements: { ...d.sizes[1].measurements, sleeveLength: null } }] });
+    assert.equal(missingSleeve.ok, false);
+    assert.deepEqual(autoSaveCheck({ ...d, sizeChart: { ...d.sizeChart, labelsGuessed: true } }).missing, ['사이즈 이름']);
+  });
+
+  test('하의·신발: 상품명·브랜드·가격·색상만 있으면 자동 저장(실측 무관)', () => {
+    const base = { url: 'https://www.musinsa.com/products/9', name: '와이드 데님', brand: 'B', price: 49000, color: '블루', category: 'bottom', sizes: [] };
+    assert.equal(autoSaveCheck(base).ok, true);
+    assert.equal(autoSaveCheck({ ...base, category: 'shoes' }).ok, true);
+    assert.deepEqual(autoSaveCheck({ ...base, color: '' }).missing, ['색상']);
+    assert.deepEqual(autoSaveCheck({ ...base, brand: '' }).missing, ['브랜드']);
+  });
+});
+
+describe('소매통 없는 실측', () => {
+  const BODY = { shoulderWidth: 46, chestCirc: 96, torsoLength: 46, armLength: 58, armCirc: 30 };
+  const G = { shoulderWidth: 48, chestHalf: 55, totalLength: 70, sleeveLength: 61 };
+
+  test('소매통 판정은 정보 없음, 나머지는 정상 판정', () => {
+    const r = predictFit(BODY, G);
+    const sw = r.parts.find((p) => p.part === 'sleeveWidth');
+    assert.equal(sw.status, 'unknown');
+    assert.equal(sw.statusLabel, '정보 없음');
+    assert.equal(sw.severity, 0);
+    assert.ok(r.parts.filter((p) => p.part !== 'sleeveWidth').every((p) => ['tight', 'fit', 'loose'].includes(p.status)));
+    assert.doesNotMatch(r.summary, /소매통/);
+  });
+
+  test('3D 옷은 가슴단면·핏 타입으로 소매통을 추정', () => {
+    assert.equal(estimateSleeveWidth(55, 'regular'), 19.8);
+    assert.ok(estimateSleeveWidth(55, 'oversized') > estimateSleeveWidth(55, 'slim'));
+    const g = garmentForDrawing(G, 'oversized');
+    assert.equal(g.sleeveWidth, 22);
+    assert.equal(g.sleeveWidthEstimated, true);
+    assert.equal(garmentForDrawing({ ...G, sleeveWidth: 21 }).sleeveWidth, 21);
+    assert.equal(garmentForDrawing({ ...G, chestHalf: null }), undefined);
   });
 });
 

@@ -1,7 +1,7 @@
 {
   "$schema": "./products.schema.json",
   "version": 1,
-  "updatedAt": "2026-11-22T00:00:00+09:00",
+  "updatedAt": "2026-11-23T00:37:24.271Z",
   "products": [
     {
       "id": "sample-top-001",
@@ -33,7 +33,10 @@
       "color": "화이트",
       "fitType": "semi-over",
       "shoulderStructure": "soft",
-      "fabric": { "composition": "면 100%", "stretch": "low" },
+      "fabric": {
+        "composition": "면 100%",
+        "stretch": "low"
+      },
       "styleTags": [
         "캐주얼",
         "미니멀",
@@ -42,23 +45,59 @@
       "sizes": [
         {
           "label": "S",
-          "measurements": { "shoulderWidth": 48, "chestHalf": 53.5, "totalLength": 68, "sleeveLength": 21, "sleeveWidth": 20 },
-          "stock": { "status": "in_stock", "quantity": 5 }
+          "measurements": {
+            "shoulderWidth": 48,
+            "chestHalf": 53.5,
+            "totalLength": 68,
+            "sleeveLength": 21,
+            "sleeveWidth": 20
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 5
+          }
         },
         {
           "label": "M",
-          "measurements": { "shoulderWidth": 50, "chestHalf": 56, "totalLength": 70, "sleeveLength": 22, "sleeveWidth": 21 },
-          "stock": { "status": "in_stock", "quantity": 12 }
+          "measurements": {
+            "shoulderWidth": 50,
+            "chestHalf": 56,
+            "totalLength": 70,
+            "sleeveLength": 22,
+            "sleeveWidth": 21
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 12
+          }
         },
         {
           "label": "L",
-          "measurements": { "shoulderWidth": 52, "chestHalf": 58.5, "totalLength": 72, "sleeveLength": 23, "sleeveWidth": 22 },
-          "stock": { "status": "low", "quantity": 2 }
+          "measurements": {
+            "shoulderWidth": 52,
+            "chestHalf": 58.5,
+            "totalLength": 72,
+            "sleeveLength": 23,
+            "sleeveWidth": 22
+          },
+          "stock": {
+            "status": "low",
+            "quantity": 2
+          }
         },
         {
           "label": "XL",
-          "measurements": { "shoulderWidth": 54, "chestHalf": 61, "totalLength": 74, "sleeveLength": 24, "sleeveWidth": 23 },
-          "stock": { "status": "out_of_stock", "quantity": 0 }
+          "measurements": {
+            "shoulderWidth": 54,
+            "chestHalf": 61,
+            "totalLength": 74,
+            "sleeveLength": 24,
+            "sleeveWidth": 23
+          },
+          "stock": {
+            "status": "out_of_stock",
+            "quantity": 0
+          }
         }
       ],
       "sizeChart": {
@@ -99,7 +138,10 @@
       "color": "네이비",
       "fitType": "regular",
       "shoulderStructure": "soft",
-      "fabric": { "composition": "면 100%", "stretch": "low" },
+      "fabric": {
+        "composition": "면 100%",
+        "stretch": "low"
+      },
       "styleTags": [
         "캐주얼",
         "베이직",
@@ -108,23 +150,59 @@
       "sizes": [
         {
           "label": "S",
-          "measurements": { "shoulderWidth": 44, "chestHalf": 50, "totalLength": 68, "sleeveLength": 20, "sleeveWidth": 18.5 },
-          "stock": { "status": "in_stock", "quantity": 7 }
+          "measurements": {
+            "shoulderWidth": 44,
+            "chestHalf": 50,
+            "totalLength": 68,
+            "sleeveLength": 20,
+            "sleeveWidth": 18.5
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 7
+          }
         },
         {
           "label": "M",
-          "measurements": { "shoulderWidth": 46, "chestHalf": 52.5, "totalLength": 70, "sleeveLength": 21, "sleeveWidth": 19.5 },
-          "stock": { "status": "in_stock", "quantity": 15 }
+          "measurements": {
+            "shoulderWidth": 46,
+            "chestHalf": 52.5,
+            "totalLength": 70,
+            "sleeveLength": 21,
+            "sleeveWidth": 19.5
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 15
+          }
         },
         {
           "label": "L",
-          "measurements": { "shoulderWidth": 48, "chestHalf": 55, "totalLength": 72, "sleeveLength": 22, "sleeveWidth": 20.5 },
-          "stock": { "status": "in_stock", "quantity": 9 }
+          "measurements": {
+            "shoulderWidth": 48,
+            "chestHalf": 55,
+            "totalLength": 72,
+            "sleeveLength": 22,
+            "sleeveWidth": 20.5
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 9
+          }
         },
         {
           "label": "XL",
-          "measurements": { "shoulderWidth": 50, "chestHalf": 57.5, "totalLength": 74, "sleeveLength": 23, "sleeveWidth": 21.5 },
-          "stock": { "status": "low", "quantity": 1 }
+          "measurements": {
+            "shoulderWidth": 50,
+            "chestHalf": 57.5,
+            "totalLength": 74,
+            "sleeveLength": 23,
+            "sleeveWidth": 21.5
+          },
+          "stock": {
+            "status": "low",
+            "quantity": 1
+          }
         }
       ],
       "sizeChart": {
@@ -165,7 +243,10 @@
       "color": "블랙",
       "fitType": "oversized",
       "shoulderStructure": "soft",
-      "fabric": { "composition": "면 100% (헤비 20수)", "stretch": "none" },
+      "fabric": {
+        "composition": "면 100% (헤비 20수)",
+        "stretch": "none"
+      },
       "styleTags": [
         "스트릿",
         "캐주얼",
@@ -174,23 +255,59 @@
       "sizes": [
         {
           "label": "S",
-          "measurements": { "shoulderWidth": 52, "chestHalf": 57, "totalLength": 70, "sleeveLength": 22, "sleeveWidth": 22 },
-          "stock": { "status": "in_stock", "quantity": 4 }
+          "measurements": {
+            "shoulderWidth": 52,
+            "chestHalf": 57,
+            "totalLength": 70,
+            "sleeveLength": 22,
+            "sleeveWidth": 22
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 4
+          }
         },
         {
           "label": "M",
-          "measurements": { "shoulderWidth": 54, "chestHalf": 59.5, "totalLength": 72, "sleeveLength": 23, "sleeveWidth": 23 },
-          "stock": { "status": "in_stock", "quantity": 11 }
+          "measurements": {
+            "shoulderWidth": 54,
+            "chestHalf": 59.5,
+            "totalLength": 72,
+            "sleeveLength": 23,
+            "sleeveWidth": 23
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 11
+          }
         },
         {
           "label": "L",
-          "measurements": { "shoulderWidth": 56, "chestHalf": 62, "totalLength": 74, "sleeveLength": 24, "sleeveWidth": 24 },
-          "stock": { "status": "in_stock", "quantity": 6 }
+          "measurements": {
+            "shoulderWidth": 56,
+            "chestHalf": 62,
+            "totalLength": 74,
+            "sleeveLength": 24,
+            "sleeveWidth": 24
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 6
+          }
         },
         {
           "label": "XL",
-          "measurements": { "shoulderWidth": 58, "chestHalf": 64.5, "totalLength": 76, "sleeveLength": 25, "sleeveWidth": 25 },
-          "stock": { "status": "out_of_stock", "quantity": 0 }
+          "measurements": {
+            "shoulderWidth": 58,
+            "chestHalf": 64.5,
+            "totalLength": 76,
+            "sleeveLength": 25,
+            "sleeveWidth": 25
+          },
+          "stock": {
+            "status": "out_of_stock",
+            "quantity": 0
+          }
         }
       ],
       "sizeChart": {
@@ -231,7 +348,10 @@
       "color": "베이지",
       "fitType": "slim",
       "shoulderStructure": "soft",
-      "fabric": { "composition": "면 95%, 스판덱스 5%", "stretch": "medium" },
+      "fabric": {
+        "composition": "면 95%, 스판덱스 5%",
+        "stretch": "medium"
+      },
       "styleTags": [
         "미니멀",
         "오피스",
@@ -240,23 +360,59 @@
       "sizes": [
         {
           "label": "S",
-          "measurements": { "shoulderWidth": 41, "chestHalf": 46, "totalLength": 64, "sleeveLength": 60, "sleeveWidth": 15.5 },
-          "stock": { "status": "in_stock", "quantity": 6 }
+          "measurements": {
+            "shoulderWidth": 41,
+            "chestHalf": 46,
+            "totalLength": 64,
+            "sleeveLength": 60,
+            "sleeveWidth": 15.5
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 6
+          }
         },
         {
           "label": "M",
-          "measurements": { "shoulderWidth": 43, "chestHalf": 48.5, "totalLength": 66, "sleeveLength": 61.5, "sleeveWidth": 16.5 },
-          "stock": { "status": "in_stock", "quantity": 8 }
+          "measurements": {
+            "shoulderWidth": 43,
+            "chestHalf": 48.5,
+            "totalLength": 66,
+            "sleeveLength": 61.5,
+            "sleeveWidth": 16.5
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 8
+          }
         },
         {
           "label": "L",
-          "measurements": { "shoulderWidth": 45, "chestHalf": 51, "totalLength": 68, "sleeveLength": 63, "sleeveWidth": 17.5 },
-          "stock": { "status": "low", "quantity": 2 }
+          "measurements": {
+            "shoulderWidth": 45,
+            "chestHalf": 51,
+            "totalLength": 68,
+            "sleeveLength": 63,
+            "sleeveWidth": 17.5
+          },
+          "stock": {
+            "status": "low",
+            "quantity": 2
+          }
         },
         {
           "label": "XL",
-          "measurements": { "shoulderWidth": 47, "chestHalf": 53.5, "totalLength": 70, "sleeveLength": 64.5, "sleeveWidth": 18.5 },
-          "stock": { "status": "unknown", "quantity": null }
+          "measurements": {
+            "shoulderWidth": 47,
+            "chestHalf": 53.5,
+            "totalLength": 70,
+            "sleeveLength": 64.5,
+            "sleeveWidth": 18.5
+          },
+          "stock": {
+            "status": "unknown",
+            "quantity": null
+          }
         }
       ],
       "sizeChart": {
@@ -297,7 +453,10 @@
       "color": "블랙",
       "fitType": "regular",
       "shoulderStructure": "structured",
-      "fabric": { "composition": "면 100%, 어깨 패드", "stretch": "low" },
+      "fabric": {
+        "composition": "면 100%, 어깨 패드",
+        "stretch": "low"
+      },
       "styleTags": [
         "모던",
         "미니멀",
@@ -306,23 +465,59 @@
       "sizes": [
         {
           "label": "S",
-          "measurements": { "shoulderWidth": 46, "chestHalf": 51, "totalLength": 66, "sleeveLength": 21, "sleeveWidth": 19 },
-          "stock": { "status": "in_stock", "quantity": 3 }
+          "measurements": {
+            "shoulderWidth": 46,
+            "chestHalf": 51,
+            "totalLength": 66,
+            "sleeveLength": 21,
+            "sleeveWidth": 19
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 3
+          }
         },
         {
           "label": "M",
-          "measurements": { "shoulderWidth": 48, "chestHalf": 53.5, "totalLength": 68, "sleeveLength": 22, "sleeveWidth": 20 },
-          "stock": { "status": "in_stock", "quantity": 5 }
+          "measurements": {
+            "shoulderWidth": 48,
+            "chestHalf": 53.5,
+            "totalLength": 68,
+            "sleeveLength": 22,
+            "sleeveWidth": 20
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 5
+          }
         },
         {
           "label": "L",
-          "measurements": { "shoulderWidth": 50, "chestHalf": 56, "totalLength": 70, "sleeveLength": 23, "sleeveWidth": 21 },
-          "stock": { "status": "in_stock", "quantity": 4 }
+          "measurements": {
+            "shoulderWidth": 50,
+            "chestHalf": 56,
+            "totalLength": 70,
+            "sleeveLength": 23,
+            "sleeveWidth": 21
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 4
+          }
         },
         {
           "label": "XL",
-          "measurements": { "shoulderWidth": 52, "chestHalf": 58.5, "totalLength": 72, "sleeveLength": 24, "sleeveWidth": 22 },
-          "stock": { "status": "low", "quantity": 1 }
+          "measurements": {
+            "shoulderWidth": 52,
+            "chestHalf": 58.5,
+            "totalLength": 72,
+            "sleeveLength": 24,
+            "sleeveWidth": 22
+          },
+          "stock": {
+            "status": "low",
+            "quantity": 1
+          }
         }
       ],
       "sizeChart": {
@@ -362,7 +557,10 @@
       "gender": "unisex",
       "color": "베이지",
       "fitType": "regular",
-      "fabric": { "composition": "면 98%, 폴리우레탄 2%", "stretch": "medium" },
+      "fabric": {
+        "composition": "면 98%, 폴리우레탄 2%",
+        "stretch": "medium"
+      },
       "styleTags": [
         "캐주얼",
         "미니멀",
@@ -371,13 +569,33 @@
       "sizes": [
         {
           "label": "30",
-          "measurements": { "waistHalf": 40, "hipHalf": 52, "thighHalf": 33, "rise": 30, "hemHalf": 23, "totalLength": 102 },
-          "stock": { "status": "in_stock", "quantity": 8 }
+          "measurements": {
+            "waistHalf": 40,
+            "hipHalf": 52,
+            "thighHalf": 33,
+            "rise": 30,
+            "hemHalf": 23,
+            "totalLength": 102
+          },
+          "stock": {
+            "status": "in_stock",
+            "quantity": 8
+          }
         },
         {
           "label": "32",
-          "measurements": { "waistHalf": 42, "hipHalf": 54, "thighHalf": 34, "rise": 31, "hemHalf": 24, "totalLength": 103 },
-          "stock": { "status": "unknown", "quantity": null }
+          "measurements": {
+            "waistHalf": 42,
+            "hipHalf": 54,
+            "thighHalf": 34,
+            "rise": 31,
+            "hemHalf": 24,
+            "totalLength": 103
+          },
+          "stock": {
+            "status": "unknown",
+            "quantity": null
+          }
         }
       ],
       "sizeChart": {
@@ -386,6 +604,92 @@
         "verified": false
       },
       "stockCheckedAt": "2026-11-21T00:00:00+09:00",
+      "tryon": {}
+    },
+    {
+      "id": "collected-musinsa-5453617",
+      "source": "collected",
+      "shop": "무신사",
+      "link": "https://www.musinsa.com/products/5453617",
+      "display": {
+        "name": "(XXL 추가) 데일리 헨리넥 니트 - 5 COLOR",
+        "brand": "수아레",
+        "price": 24400
+      },
+      "category": "top",
+      "subCategory": "니트/스웨터",
+      "gender": "unisex",
+      "color": "블",
+      "fitType": "regular",
+      "shoulderStructure": "soft",
+      "styleTags": [
+        "오피스"
+      ],
+      "sizes": [
+        {
+          "label": "s",
+          "measurements": {
+            "shoulderWidth": 48,
+            "chestHalf": 56,
+            "totalLength": 68,
+            "sleeveLength": 60,
+            "sleeveWidth": null
+          },
+          "stock": {
+            "status": "unknown",
+            "quantity": null
+          }
+        },
+        {
+          "label": "m",
+          "measurements": {
+            "shoulderWidth": 50,
+            "chestHalf": 58,
+            "totalLength": 70,
+            "sleeveLength": 62,
+            "sleeveWidth": null
+          },
+          "stock": {
+            "status": "unknown",
+            "quantity": null
+          }
+        },
+        {
+          "label": "L",
+          "measurements": {
+            "shoulderWidth": 52,
+            "chestHalf": 60,
+            "totalLength": 72,
+            "sleeveLength": 64,
+            "sleeveWidth": null
+          },
+          "stock": {
+            "status": "unknown",
+            "quantity": null
+          }
+        },
+        {
+          "label": "xl",
+          "measurements": {
+            "shoulderWidth": 54,
+            "chestHalf": 62,
+            "totalLength": 74,
+            "sleeveLength": 66,
+            "sleeveWidth": null
+          },
+          "stock": {
+            "status": "unknown",
+            "quantity": null
+          }
+        }
+      ],
+      "sizeChart": {
+        "status": "text",
+        "source": "text",
+        "verified": true
+      },
+      "fitReady": true,
+      "collectedAt": "2026-11-23T00:37:24.269Z",
       "tryon": {}
     }
   ]

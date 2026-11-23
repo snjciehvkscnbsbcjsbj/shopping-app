@@ -1,7 +1,8 @@
 // 상품 페이지에서 읽은 원자료(raw) → 등록 화면에 띄울 초안(draft).
 // raw는 북마클릿(브라우저에서 사용자가 연 페이지)이나 htmlExtract(링크 1개 불러오기)가 만든 같은 모양:
 //   { url, title, meta: {name: content}, jsonLd: [obj], appData: [obj], breadcrumbs: [text],
-//     tables: [[[cell]]], images: [{src, alt, width, height}] }
+//     tables: [[[cell]]], images: [{src, alt, width, height}],
+//     colorHints?: {selected: [text], labeled: [text], listed: [text]}, sizeHints?: [text] }
 // 쇼핑몰마다 구조가 달라서 JSON-LD → meta → 앱 내부 데이터 → 글자 순서로 넓게 찾음.
 import { pickSizeTable } from './sizeTable.js';
 import { guessColor, guessFitType, guessShoulderStructure, guessStyleTags } from './estimate.js';
@@ -184,18 +185,33 @@ export function normalizeImport(raw) {
     .filter((t) => t && t.length < 40);
   const { category, subCategory } = classify(categoryTexts, name);
 
-  const color = guessColor([clean(product.color), name, clean(appData.map((d) => findKey(d, ['colorName', 'optionColor', 'color'])).find(Boolean))].filter(Boolean));
+  // 색상: 페이지에서 선택된 색상 옵션 → '컬러: …' 글자 → 상품 정보의 색 → 상품명 → 색상 목록 첫 번째
+  const hints = raw?.colorHints ?? {};
+  const guessedColor = guessColor(
+    [
+      ...asArray(hints.selected),
+      ...asArray(hints.labeled),
+      clean(product.color),
+      clean(appData.map((d) => findKey(d, ['colorName', 'optionColor', 'color'])).find(Boolean)),
+      name,
+      ...asArray(hints.listed),
+    ]
+      .map(clean)
+      .filter(Boolean),
+  );
+  // 표준 색 이름으로 못 바꾸면 선택된 옵션 글자 그대로(색 코드는 사람이 고르도록 비워 둠)
+  const color = guessedColor || clean([...asArray(hints.selected), ...asArray(hints.labeled)][0] ?? '').slice(0, 20);
 
   // 실측표: 글자 표 먼저(상의·하의), 없으면 실측표로 보이는 이미지
   const kind = category === 'bottom' ? 'bottom' : 'top';
-  const text = category === 'shoes' ? null : pickSizeTable(raw?.tables, kind);
+  const text = category === 'shoes' ? null : pickSizeTable(raw?.tables, kind, { sizeHints: asArray(raw?.sizeHints).map(clean).filter(Boolean) });
   const images = asArray(raw?.images).filter((im) => /^https:\/\//.test(im?.src ?? ''));
   const chartImages = images.filter((im) => SIZE_IMAGE.test(`${im.alt ?? ''} ${im.src}`)).map((im) => im.src);
   const otherImages = images.filter((im) => !chartImages.includes(im.src) && (im.width ?? 0) >= 400).map((im) => im.src);
 
   let sizeChart;
   if (text && text.sizes.length) {
-    sizeChart = { status: 'text', rows: text.raw, fields: text.fields };
+    sizeChart = { status: 'text', rows: text.raw, fields: text.fields, ...(text.labelsFrom === 'none' ? { labelsGuessed: true } : {}) };
   } else if (chartImages.length) {
     sizeChart = { status: 'image', imageUrls: chartImages.slice(0, 5) };
   } else {
