@@ -160,8 +160,23 @@ export function buildBottomPlan(plan, lower, body, garment, opts = {}) {
   const pts = knots.map((y) => {
     const leg = lower.legAt(clamp(y, Math.max(lower.ankleY + 1, hemY - 1), L.crotch - 1.5)) ?? hemLeg;
     const bodyR = y > L.crotch - 1.5 ? leg.r : leg.r;
-    return { y, c: [leg.cx, y, leg.cz], r: Math.max(bodyR + FABRIC + 0.2, gR(y)) };
+    return { y, c: [leg.cx, y, leg.cz], r: Math.max(bodyR + FABRIC + 0.2, gR(y)), rMin: bodyR + FABRIC + 0.2 };
   });
+  // 가랑이 근처: 다리 관 바깥이 골반 판 옆선보다 튀어나오면 엉덩이 아래 턱이 생김(허벅지가 두꺼울수록 큼)
+  //  (골반 판이 더 넓으면 반대로 턱이 짐) → 위쪽 끝은 골반 판 옆선에 맞추고, 허벅지 아래(thighY − 6)로 가며 원래 반지름으로.
+  //  몸(다리 + 천)보다 작아지지는 않음
+  //  가랑이 위(골반 판 안)는 그 높이의 골반 옆선보다 0.2cm 안쪽에 숨김
+  const iSideP = Math.round((NA - 1) * 0.5);
+  const sideAt = (y) => pelvis.slices.reduce((a, sl) => (Math.abs(sl.y - y) < Math.abs(a.y - y) ? sl : a)).rg[iSideP];
+  const lowY = pelvis.slices[pelvis.slices.length - 1].y;
+  const capFrom = thighY - 6;
+  for (const p of pts) {
+    if (p.y <= capFrom) continue;
+    const inside = p.y > lowY + 0.5;
+    const cap = inside ? sideAt(p.y) - 0.2 - p.c[0] : Math.max(p.rMin, sideAt(lowY) + 0.1 - p.c[0]);
+    const w = clamp((p.y - capFrom) / Math.max(1, lowY - capFrom), 0, 1);
+    p.r = inside ? Math.max(0.5, cap) : Math.max(p.rMin, lerp(p.r, cap, w));
+  }
   // 넓은 통(와이드)은 위에서 수직으로 떨어지게: 중심을 위쪽 중심과 섞음
   const wide = rHemG > (hemLeg.r + FABRIC) * 1.45;
   if (wide) {

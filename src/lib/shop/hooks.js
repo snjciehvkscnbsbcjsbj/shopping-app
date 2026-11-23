@@ -6,6 +6,7 @@ import { computeMeasurements, defaultBodyInput, resolveBody } from '../bodyMeasu
 import { mergeCatalogs } from '../catalog.js';
 import { browserStorage, createAuth } from './auth.js';
 import { loadUserData, saveUserData, emptyUserData, DEMO_PROFILE, DEMO_PROFILE_VERSION } from './userData.js';
+import { bodyFromProfileWith, profileSummaryWith } from './profile.js';
 
 export { axesData, localCatalog };
 
@@ -107,11 +108,7 @@ export function useSession() {
 }
 
 /** 체형 입력 + 직접 수정값 → 치수 (핏 배지용, 미리보기 없음) */
-export function bodyFromProfile(profile) {
-  const input = { ...defaultBodyInput(axesData, profile?.input?.gender ?? 'male'), ...(profile?.input ?? {}) };
-  const height = Number(input.height) || axesData.genders[input.gender].defaultHeight;
-  return resolveBody(axesData, { ...input, height }, profile?.overrides).body;
-}
+export const bodyFromProfile = (profile) => bodyFromProfileWith(axesData, profile);
 
 /**
  * 마네킹용 체형. previewGender가 있으면 그 성별 표준 키 + 내 체형 축 선택(프로필은 그대로, 수정값은 안 씀)
@@ -146,6 +143,8 @@ export function useBody(profile, previewGender = null) {
       shoulderFrame: viewInput.shoulderFrame,
       // 비교용 디버그: 주소에 ?arms=legacy 가 있으면 예전 팔 자세(예전 간격 판정, 내림 0°)로 그림
       ...(typeof window !== 'undefined' && /[?&]arms=legacy(&|$)/.test(window.location.search) ? { legacyArmGap: true, armDownDeg: 0 } : {}),
+      // ?hands=mesh: 원본 손(손가락 벌어진 모양)으로 그림 — 비교용
+      ...(typeof window !== 'undefined' && /[?&]hands=mesh(&|$)/.test(window.location.search) ? { meshHands: true } : {}),
     }),
     [viewInput.gender, viewInput.bodyFat, viewInput.torsoDepth, viewInput.muscleMass, viewInput.shoulderFrame],
   );
@@ -153,16 +152,4 @@ export function useBody(profile, previewGender = null) {
 }
 
 /** 체형 요약 한 줄 (예: "남성 · 178cm · 어깨 넓음 · 근육질") */
-export function profileSummary(profile) {
-  const input = profile?.input;
-  if (!input) return '';
-  const parts = [axesData.genders[input.gender]?.label ?? input.gender, `${input.height}cm`];
-  for (const axis of axesData.axes) {
-    const v = input[axis.id];
-    if (v && v !== 'normal') {
-      const level = axis.levels.find((l) => (l.id ?? l) === v);
-      parts.push(`${axis.label ?? axis.id} ${level?.label ?? v}`);
-    }
-  }
-  return parts.join(' · ');
-}
+export const profileSummary = (profile) => profileSummaryWith(axesData, profile);

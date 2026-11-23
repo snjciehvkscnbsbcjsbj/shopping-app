@@ -185,7 +185,7 @@ export default function Mannequin3D({
   const [compare, setCompare] = useState(false);
   const controlsRef = useRef(null);
 
-  const shapeObj = { gender: shape.gender, bodyFat: shape.bodyFat, torsoDepth: shape.torsoDepth, muscleMass: shape.muscleMass, shoulderFrame: shape.shoulderFrame, ...(shape.armDownDeg != null ? { armDownDeg: shape.armDownDeg } : {}), ...(shape.legacyArmGap ? { legacyArmGap: true } : {}) };
+  const shapeObj = { gender: shape.gender, bodyFat: shape.bodyFat, torsoDepth: shape.torsoDepth, muscleMass: shape.muscleMass, shoulderFrame: shape.shoulderFrame, ...(shape.armDownDeg != null ? { armDownDeg: shape.armDownDeg } : {}), ...(shape.legacyArmGap ? { legacyArmGap: true } : {}), ...(shape.meshHands ? { meshHands: true } : {}) };
   const bodyKey = JSON.stringify([body, height, shapeObj]);
   const bodyPayload = useMemo(() => ({ body, height, shape: shapeObj }), [bodyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const bodyRes = useMeshWorker('body', bodyPayload, bodyKey);

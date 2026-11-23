@@ -10,6 +10,24 @@ import { navigate } from '../lib/shop/router.js';
 const MAX_SIDE = 1024;
 const SLOT_KO = { top: '상의', bottom: '하의', shoes: '신발' };
 
+/** 이미 작고(긴 변 1024px 이하, 1.5MB 이하) 메타데이터(EXIF·XMP)가 없는 JPEG면 바이트 그대로 보냄 → 같은 파일이면 늘 같은 캐시 키 */
+async function cleanSmallJpeg(file, img) {
+  if (file.type !== 'image/jpeg' || file.size > 1_500_000 || Math.max(img.naturalWidth, img.naturalHeight) > MAX_SIDE) return null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  // APP1(EXIF·XMP) 조각이 있으면 다시 그려서 지움
+  for (let i = 2; i + 4 < bytes.length && bytes[i] === 0xff; ) {
+    const marker = bytes[i + 1];
+    if (marker === 0xe1) return null;
+    if (marker === 0xda) break; // 영상 데이터 시작
+    i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
+  }
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const base64 = btoa(bin);
+  return { dataUrl: `data:image/jpeg;base64,${base64}`, base64, mime: 'image/jpeg' };
+}
+
 /** 올린 사진을 긴 변 1024px JPEG로 줄임(전송량↓, 위치 정보 등 메타데이터 제거) */
 async function shrinkImage(file) {
   if (!file?.type?.startsWith('image/')) throw new Error('이미지 파일만 올릴 수 있어요.');
@@ -21,6 +39,8 @@ async function shrinkImage(file) {
       el.onerror = () => reject(new Error('사진을 읽지 못했어요. JPG·PNG로 다시 올려 주세요.'));
       el.src = url;
     });
+    const same = await cleanSmallJpeg(file, img);
+    if (same) return same;
     const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(img.naturalWidth * scale);

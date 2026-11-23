@@ -15,7 +15,8 @@
     "read:charts": "node scripts/readSizeCharts.js",
     "import:catalog": "node scripts/importCatalog.js",
     "poster": "node scripts/poster/render.mjs poster/onme onme-poster",
-    "build:demo": "node scripts/buildPhotoDemo.js"
+    "build:demo": "node scripts/buildPhotoDemo.js",
+    "warm:demo": "node scripts/warmDemo.js"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",

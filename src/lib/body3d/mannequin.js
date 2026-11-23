@@ -275,6 +275,27 @@ function upperArmCirc(model, P) {
   return best;
 }
 
+/** 엉덩이 높이 구간(가랑이 ~ 허리): 아래쪽 끝은 두 허벅지가 붙어 볼록 껍질이 커지므로 제외 */
+const HIP_BAND = [0.25, 0.8];
+/** 허벅지 둘레 높이: 가랑이 바로 아래(키 비율) */
+const THIGH_DROP = 0.025;
+
+/**
+ * 엉덩이둘레(엉덩이 높이 구간의 가장 큰 수평 둘레)와 허벅지둘레(가랑이 바로 아래 오른쪽 다리 둘레).
+ * 둘 다 볼록 껍질 둘레(줄자).
+ */
+export function lowerGirths(model, P, L) {
+  let hipCirc = 0, hipY = L.crotch;
+  const y0 = L.crotch + HIP_BAND[0] * (L.waistGirth - L.crotch), y1 = L.crotch + HIP_BAND[1] * (L.waistGirth - L.crotch);
+  for (let y = y0; y <= y1; y += 0.5) {
+    const s = section(P, model.torsoTris, y);
+    if (s && s.perimeter > hipCirc) { hipCirc = s.perimeter; hipY = y; }
+  }
+  const thighY = L.crotch - THIGH_DROP * L.H;
+  const thighCirc = hullPerimeter(convexHull(slicePoints(P, model.torsoTris, thighY, (x) => x > 0.2)));
+  return { hipCirc, hipY, thighCirc, thighY };
+}
+
 /** 만들어진 몸을 실제로 잼(치수 표 항목과 같은 정의) */
 export function measureBody(model, P) {
   const L = landmarks(model, P);
@@ -286,6 +307,7 @@ export function measureBody(model, P) {
   const armR = armCirc / (2 * Math.PI);
   const ax = armAxis(model, P, sp, armR);
   const t0 = armR * 0.75;
+  const low = lowerGirths(model, P, L);
   return {
     L: { ...L, shoulder: sp.y },
     sp,
@@ -302,7 +324,10 @@ export function measureBody(model, P) {
       armLength: t0 + ax.wristT,
       torsoLength: L.neckBase - L.waist,
       headRatio: (L.top - L.chin) / L.H,
+      hipCirc: low.hipCirc,
+      thighCirc: low.thighCirc,
     },
+    hipY: low.hipY,
     sections: { chest, belly, waist },
   };
 }
@@ -330,7 +355,7 @@ function rampIntegral(a, b, e, top) {
 
 export const DEFAULT_PARAMS = {
   q: [0, 0, 0, 0],
-  corr: { chestX: 0, chestZ: 0, bellyX: 0, bellyZ: 0, shoulder: 0, armR: 0 },
+  corr: { chestX: 0, chestZ: 0, bellyX: 0, bellyZ: 0, shoulder: 0, armR: 0, hip: 0, thigh: 0 },
   abduct: 0, // 라디안
   armScale: 1,
   torsoScale: 1,
@@ -448,6 +473,10 @@ export function deform(model, prm) {
     }
   }
 
+  // ②-b 하체: 엉덩이(골반 둘레, 몸통 중심축 기준 가로·앞뒤 배율)와 허벅지(다리 중심축 기준 반지름 배율).
+  //      허벅지 축(얇음/보통/두꺼움)·엉덩이둘레·허벅지둘레가 3D 다리 모양에 보이게. 팔(손)은 움직이지 않음
+  if (c.hip || c.thigh) deformLower(model, P, L, c.hip || 0, c.thigh || 0);
+
   // ③ 팔 벌림 + ④ 팔 길이: 어깨 관절(팔 첫 고리 중심 위)을 중심으로, 팔 가중치만큼
   if (prm.abduct || prm.armScale !== 1) {
     const top = centroid(P, model.rings.right[0].v);
@@ -526,6 +555,70 @@ export function deform(model, prm) {
     for (let i = 0; i < P.length; i++) P[i] *= s;
   }
   return P;
+}
+
+/**
+ * 엉덩이·허벅지 반지름 배율. P를 바로 고침.
+ *  - 엉덩이: 엉덩이 높이(가랑이~허리 45%)를 중심으로 위로 0.045H, 아래로 0.07H에 걸쳐(허벅지 바깥 위쪽까지) 가로 x, 앞뒤 z(0.8배) 배율
+ *  - 허벅지: 높이 1cm 칸마다 오른쪽 다리 단면 중심을 구해, 그 중심에서 바깥으로 배율. 무릎에서 0, 가랑이 위에서 0
+ *    가운데선(x≈0) 근처는 움직이지 않고, 안쪽 허벅지가 가운데선을 넘지 않게 막음
+ */
+export function deformLower(model, P, L, hip, thigh) {
+  const { n, seg } = model;
+  const H = L.H;
+  const hipY = L.crotch + 0.45 * (L.waistGirth - L.crotch);
+  const hipSec = section(P, model.torsoTris, hipY);
+  const zc = hipSec ? hipSec.zc : 0;
+  // 위쪽은 배꼽·허리둘레 높이 전에 끝남(배 두께·허리둘레 맞춤과 겹치지 않게)
+  const hipTop = Math.min(L.belly, L.waistGirth) - 1;
+  const hipField = (y) => Math.exp(-(((y - hipY) / ((y >= hipY ? 0.045 : 0.07) * H)) ** 2)) * (1 - smoothstep(Math.min(hipY + 1, hipTop - 1), hipTop, y));
+  const kneeY = L.bottom + 0.28 * H;
+  const thighField = (y) => smoothstep(kneeY, kneeY + 0.07 * H, y) * (1 - smoothstep(L.crotch - 0.005 * H, L.crotch + 0.03 * H, y));
+  // 오른쪽 다리 단면 중심(1cm 칸, 가로·앞뒤 범위의 가운데)
+  const yTop = L.crotch + 0.03 * H;
+  const nb = Math.ceil(yTop - L.bottom) + 2;
+  const lo = Array.from({ length: nb }, () => [Infinity, Infinity]);
+  const hi = Array.from({ length: nb }, () => [-Infinity, -Infinity]);
+  const bin = (y) => clamp(Math.floor(y - L.bottom), 0, nb - 1);
+  if (thigh) {
+    for (let i = 0; i < n; i++) {
+      if (seg[i]) continue;
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      if (x < 0.5 || y > yTop) continue;
+      const b = bin(y);
+      lo[b][0] = Math.min(lo[b][0], x); lo[b][1] = Math.min(lo[b][1], z);
+      hi[b][0] = Math.max(hi[b][0], x); hi[b][1] = Math.max(hi[b][1], z);
+    }
+    // 빈 칸은 이웃으로
+    for (let b = 1; b < nb; b++) if (lo[b][0] === Infinity) { lo[b] = lo[b - 1]; hi[b] = hi[b - 1]; }
+    for (let b = nb - 2; b >= 0; b--) if (lo[b][0] === Infinity) { lo[b] = lo[b + 1]; hi[b] = hi[b + 1]; }
+  }
+  for (let i = 0; i < n; i++) {
+    if (seg[i]) continue;
+    let x = P[i * 3];
+    const y = P[i * 3 + 1];
+    let z = P[i * 3 + 2];
+    const sx = x < 0 ? -1 : 1;
+    let ax = Math.abs(x);
+    if (thigh && y < yTop) {
+      const f = thigh * thighField(y) * smoothstep(0.3, 3, ax);
+      if (f) {
+        const b = bin(y);
+        const cx = (lo[b][0] + hi[b][0]) / 2, cz = (lo[b][1] + hi[b][1]) / 2;
+        const nx = cx + (ax - cx) * (1 + f);
+        ax = Math.max(nx, Math.min(ax, 0.4));
+        z = cz + (z - cz) * (1 + f);
+      }
+    }
+    if (hip) {
+      const f = hip * hipField(y);
+      ax *= 1 + f;
+      z = zc + (z - zc) * (1 + 0.8 * f);
+    }
+    x = ax * sx;
+    P[i * 3] = x;
+    P[i * 3 + 2] = z;
+  }
 }
 
 // ───────── 팔과 몸통 사이 간격 ─────────
@@ -721,6 +814,9 @@ export function fitMannequin(model, body, height, shape = {}, opts = {}) {
     // 어깨: 좌우 각각 (목표 − 실측)/2 만큼 바깥으로(cm), 팔 굵기: 둘레 비율
     c.shoulder = clamp(c.shoulder + (target.shoulderWidth - m.shoulderWidth) / 2, -0.03 * height, 0.04 * height);
     c.armR = lim((1 + c.armR) * (target.armCirc / m.armCirc) - 1);
+    // 하체: 엉덩이·허벅지 둘레(치수 표에 있을 때만)
+    if (body.hipCirc > 0 && m.hipCirc > 0) c.hip = clamp((1 + c.hip) * (body.hipCirc / m.hipCirc) - 1, -0.15, 0.2);
+    if (body.thighCirc > 0 && m.thighCirc > 0) c.thigh = clamp((1 + c.thigh) * (body.thighCirc / m.thighCirc) - 1, -0.2, 0.3);
     prm.torsoScale *= clamp(body.torsoLength / m.torsoLength, 0.9, 1.1);
     prm.headScale *= clamp(body.headRatio / m.headRatio, 0.9, 1.1);
     prm.armScale = clamp(prm.armScale * (body.armLength / m.armLength), ARM_SCALE[0], ARM_SCALE[1]);
@@ -734,7 +830,8 @@ export function fitMannequin(model, body, height, shape = {}, opts = {}) {
   P = deform(model, prm);
   res = measureBody(model, P);
   const residual = {};
-  for (const k of ['chestCirc', 'waistCirc', 'chestDepth', 'bellyDepth', 'shoulderWidth', 'armCirc', 'torsoLength', 'headRatio', 'armLength']) {
+  for (const k of ['chestCirc', 'waistCirc', 'chestDepth', 'bellyDepth', 'shoulderWidth', 'armCirc', 'torsoLength', 'headRatio', 'armLength', 'hipCirc', 'thighCirc']) {
+    if (typeof body[k] !== 'number') continue;
     residual[k] = Math.round((res.m[k] - body[k]) * 1000) / 1000;
   }
   return { positions: P, params: prm, measured: res.m, target, residual, L: res.L, sp: res.sp, arm: res.arm, armR: res.armR, sections: res.sections };

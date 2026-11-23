@@ -14,8 +14,18 @@ dist-ssr/
 # 상품 등록·실측표 AI 읽기 캐시
 .cache/
 
-# 테스트 스크립트 산출물 (fal.ai 결과 이미지 등)
+# 테스트 스크립트 산출물 (fal.ai 결과 이미지 등) · 포스터 PDF/PNG(npm run poster)
 output/
+
+# 내보낸 문서·포스터 파일은 커밋하지 않음(소스는 poster/*/index.html·poster.css)
+*.pdf
+*.pptx
+*.docx
+*.hwp
+*.hwpx
+*.zip
+poster/**/*.png
+poster/**/*.jpg
 
 # logs
 *.log

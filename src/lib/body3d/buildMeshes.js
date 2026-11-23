@@ -3,6 +3,7 @@
 // 옷: 맞춘 몸을 재서 만든 설계도(meshPlan.js) → 옷 SDF → Surface Nets.
 import { meshScene } from './surfaceNets.js';
 import { fitMannequin, vertexNormals } from './mannequin.js';
+import { replaceHands } from './hands.js';
 import { buildMeshPlan } from './meshPlan.js';
 import { buildGarmentPlan, garmentScene, applyWrinkles } from './garmentPlan.js';
 import { buildLowerPlan, buildPelvisProfile, buildBottomPlan, bottomScene, buildShoePlan, shoeScene } from './lowerPlan.js';
@@ -33,8 +34,14 @@ const round1 = (n) => Math.round(n * 10) / 10;
 export function buildBodyMesh(model, { body, height, shape }) {
   const fit = cachedFit(model, body, height, shape);
   const positions = Float32Array.from(fit.positions);
+  let mesh = { positions, normals: vertexNormals(positions, model.indices), indices: Uint32Array.from(model.indices) };
+  // 손: 손가락이 벌어진 원본 대신 단순한 마네킹 손(shape.meshHands면 원본 그대로 — 비교용)
+  if (!shape?.meshHands) {
+    const r = replaceHands(model, mesh.positions, mesh.normals, mesh.indices, height);
+    mesh = { positions: r.positions, normals: r.normals, indices: r.indices };
+  }
   return {
-    mesh: { positions, normals: vertexNormals(positions, model.indices), indices: Uint32Array.from(model.indices) },
+    mesh,
     meta: {
       height,
       chestY: fit.L.chest,
