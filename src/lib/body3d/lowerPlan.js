@@ -241,98 +241,168 @@ export function bottomScene(bp) {
 }
 
 // ───────── 신발 ─────────
+// 발 정점을 앞뒤(z) 칸으로 잰 단면(가운데 x, 반폭, 발등 높이)을 따라
+//  - 밑창: 발 윤곽을 따라가는 둥근 판(두께는 종류별, 앞코는 살짝 들림)
+//  - 갑피: 속이 빈 껍데기(두께 SHELL). 앞코는 둥글게 낮아지고, 발등을 덮고, 목(칼라)은 뒤꿈치 쪽이 높게 비스듬히 잘림
+//  - 샌들: 밑창 + 발가락·발등·발목 끈 3개
+// 사이즈가 발보다 크면 앞코가 그만큼 길어짐(핏 판정과 같은 방향)
 
-/** 신발 종류별 목 높이(바닥에서, 키 대비) */
-const COLLAR = { sneakers: 0.052, formal: 0.04, sandal: 0.022 };
+/** 종류별 모양 값(키 대비 높이는 ×H) */
+export const SHOE_STYLE = {
+  sneakers: { sole: 2.6, collarBack: 0.06, collarFront: 0.046, toeH: 4.6, toeTaper: 0.5, heelLift: 0, roundness: 0.9 },
+  formal: { sole: 1.5, collarBack: 0.046, collarFront: 0.034, toeH: 3.6, toeTaper: 0.72, heelLift: 1.6, roundness: 0.75 },
+  sandal: { sole: 2.0, collarBack: 0.04, collarFront: 0.03, toeH: 3.0, toeTaper: 0.45, heelLift: 0, roundness: 0.9 },
+};
+const SHELL = 0.5;
+
+/** 둥근 사각형(2D) 거리: 가운데에서 반폭 a, 반높이 b, 모서리 반지름 r */
+const roundRect = (dx, dy, a, b, r) => {
+  const qx = Math.abs(dx) - a + r, qy = Math.abs(dy) - b + r;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+};
 
 /**
  * @param lower  buildLowerPlan 결과
  * @param body   치수(footLength mm)
  * @param shoe   { mm, articleType }
- * @param opts   { fit: predictShoeFit의 사이즈 결과 }
+ * @param opts   { fit: 사이즈 판정 { status, statusLabel } }
  */
 export function buildShoePlan(lower, body, shoe, opts = {}) {
   const { foot, floor, L } = lower;
   const kind = shoeKind(shoe.articleType);
+  const st = SHOE_STYLE[kind];
   const footMm = body.footLength || foot.length * 10;
   const s = foot.length / (footMm / 10); // 마네킹 발 cm / 내 발 cm
   const room = ((shoe.mm - footMm) / 10) * s; // 발보다 남는 길이(마네킹 기준 cm)
-  const heelZ = foot.minZ - 0.7;
-  const toeZ = foot.maxZ + Math.max(0.5, room * 0.8 + 0.3);
-  const collarY = floor + COLLAR[kind] * L.H;
-  const bins = foot.bins;
+  const heelZ = foot.minZ - 0.9;
+  const toeZ = foot.maxZ + Math.max(0.8, room * 0.8 + 0.6) + (kind === 'formal' ? 1.6 : 0);
+  const len = toeZ - heelZ;
+  // 발 단면 칸을 앞뒤로 두 번 고르게(칸 사이 계단이 갑피에 줄무늬로 남지 않게)
+  let bins = foot.bins.map((b) => ({ cx: (b.minX + b.maxX) / 2, hw: (b.maxX - b.minX) / 2, top: b.top }));
+  for (let pass = 0; pass < 2; pass++) {
+    bins = bins.map((b, i) => {
+      const a = bins[Math.max(0, i - 1)], c = bins[Math.min(bins.length - 1, i + 1)];
+      return { cx: (a.cx + 2 * b.cx + c.cx) / 4, hw: (a.hw + 2 * b.hw + c.hw) / 4, top: (a.top + 2 * b.top + c.top) / 4 };
+    });
+  }
   const NB = bins.length;
-  const sole = 1.1;
-  const ease = 0.55;
-  const widest = Math.max(...bins.map((b) => (b.maxX - b.minX) / 2));
-  const cxMid = (foot.minX + foot.maxX) / 2;
+  const ease = 0.6;
+  const soleTop = floor + 0.4; // 발바닥 바로 아래
+  const soleBot = soleTop - st.sole;
 
-  /** z에서의 단면(가운데 x, 반폭, 윗면 높이). 발보다 앞(앞코)은 끝칸을 둥글게 줄임 */
+  /** 앞뒤 위치 u(0 뒤꿈치 ~ 1 앞코)에서의 단면 */
   const sectionAt = (z) => {
-    const u = (z - foot.minZ) / (foot.maxZ - foot.minZ || 1);
-    const f = clamp(u * NB - 0.5, 0, NB - 1);
+    const uf = (z - foot.minZ) / (foot.maxZ - foot.minZ || 1);
+    const f = clamp(uf * NB - 0.5, 0, NB - 1);
     const i = Math.floor(f), t = f - i;
     const a = bins[i], b = bins[Math.min(NB - 1, i + 1)];
-    let cx = lerp((a.minX + a.maxX) / 2, (b.minX + b.maxX) / 2, t);
-    let hw = lerp((a.maxX - a.minX) / 2, (b.maxX - b.minX) / 2, t) + ease;
+    const cx = lerp(a.cx, b.cx, t);
+    let hw = lerp(a.hw, b.hw, t) + ease;
     let top = lerp(a.top, b.top, t) + ease;
-    if (z > foot.maxZ) {
-      const k = clamp((z - foot.maxZ) / Math.max(0.5, toeZ - foot.maxZ), 0, 1);
-      hw *= 1 - 0.55 * k * k;
-      top = lerp(top, floor + 2.2, k);
-    }
-    if (z < foot.minZ) hw *= 0.92;
-    return { cx, hw: Math.max(1.2, hw), top: Math.min(top, collarY + 2) };
+    const u = (z - heelZ) / len;
+    // 앞코: 끝 22% 구간에서 폭·높이를 둥글게 줄임(구두는 더 뾰족하게)
+    const k = clamp((u - 0.78) / 0.22, 0, 1);
+    hw *= 1 - st.toeTaper * k * k;
+    top = Math.min(top, soleTop + st.toeH + (1 - k) * 6);
+    top = lerp(top, soleTop + st.toeH * 0.55, k * k);
+    // 뒤꿈치: 둥글게
+    const kh = clamp((0.07 - u) / 0.07, 0, 1);
+    hw *= 1 - 0.25 * kh * kh;
+    return { cx, hw: Math.max(1.2, hw), top: Math.max(soleTop + 2.2, top), u };
   };
-  const solePrim = roundBox([cxMid, floor - sole * 0.35, (heelZ + toeZ) / 2], [widest + ease + 0.2, sole * 0.55, (toeZ - heelZ) / 2], 0.6, [0, 0, 0], { k: 0 });
+
+  // 목(칼라) 높이: 발목 둘레 입구만 자름. 뒤꿈치 높게 → 앞(발등 입구, throat) 낮게.
+  // 입구 앞(발가락 쪽)은 갑피가 발등을 덮고 닫혀 있음
+  const THROAT = 0.45;
+  const collarAt = (z) => {
+    const u = (z - heelZ) / len;
+    if (u > THROAT) return Infinity;
+    return floor + L.H * lerp(st.collarBack, st.collarFront, smoothU(clamp(u, 0, THROAT) / THROAT));
+  };
+  const heelLift = (z) => st.heelLift * clamp(1 - (z - heelZ) / (len * 0.3), 0, 1);
+
+  /** 갑피 바깥면 거리(꽉 찬 덩어리) */
+  const upperSolid = (x, y, z) => {
+    const sec = sectionAt(clamp(z, heelZ, toeZ));
+    const yc = (soleTop + sec.top) / 2;
+    const b = (sec.top - soleTop) / 2 + 0.3;
+    // 둥근 사각형 단면: 바닥 모서리는 각지고(밑창에 붙음) 위는 둥글게
+    let d = roundRect(x - sec.cx, y - yc, sec.hw, b, Math.min(sec.hw, b) * st.roundness);
+    const dz = Math.max(heelZ - z, z - toeZ);
+    if (dz > 0) d = Math.max(d, dz);
+    return d;
+  };
+  /** 밑창: 발 윤곽 따라 둥근 판(앞코 쪽으로 살짝 들림) */
+  const sole = (x, y, z) => {
+    const sec = sectionAt(clamp(z, heelZ - 0.4, toeZ + 0.4));
+    const u = (z - heelZ) / len;
+    const spring = clamp((u - 0.85) / 0.15, 0, 1) ** 2 * 1.2;
+    const lift = heelLift(z);
+    const c = (soleTop + soleBot) / 2 + spring + lift / 2;
+    let d = roundRect(x - sec.cx, y - c, sec.hw + 0.35, st.sole / 2 + lift / 2, 0.6);
+    const dz = Math.max(heelZ - 0.4 - z, z - toeZ - 0.4);
+    if (dz > 0) d = Math.max(d, dz);
+    return d;
+  };
+  // 샌들 끈 위치(앞뒤 비율)
+  const straps = [0.72, 0.48, 0.16];
 
   const fn = (x, y, z) => {
-    const sec = sectionAt(clamp(z, heelZ, toeZ));
-    const cy = (floor + sec.top) / 2;
-    const a = sec.hw, b = (sec.top - floor) / 2 + 0.4;
-    const e = Math.hypot((x - sec.cx) / a, (y - cy) / b);
-    let d = (e - 1) * Math.min(a, b);
-    const dz = Math.max(heelZ - z, z - toeZ);
-    if (dz > 0) d = Math.max(d, dz) + (d > 0 ? 0 : 0);
-    return d;
+    const outer = upperSolid(x, y, z);
+    // 갑피는 꽉 찬 덩어리(얇은 껍데기는 격자보다 얇아 줄무늬가 생김). 발·다리가 안에 있어 속은 보이지 않음
+    // 샌들 끈만 얇은 껍데기로
+    let up = Math.max(kind === 'sandal' ? Math.max(outer, -(outer + SHELL)) : outer, y - collarAt(z)); // 목(발목 입구)에서 자름
+    if (kind === 'sandal') {
+      const u = (z - heelZ) / len;
+      let band = Infinity;
+      for (const sU of straps) band = Math.min(band, Math.abs(u - sU) * len - 1.1);
+      up = Math.max(up, band);
+    }
+    return Math.min(up, sole(x, y, z));
   };
 
   const labels = [];
-  const st = opts.fit;
-  if (st) {
+  const fit = opts.fit;
+  if (fit) {
+    const front = sectionAt(foot.maxZ - 3);
     labels.push({
       part: 'shoes.length',
-      status: st.status,
-      text: `신발 ${st.statusLabel} · ${shoe.mm}`,
-      position: [round1(cxMid + widest), round1(floor + 3), round1(toeZ - 3)],
+      status: fit.status,
+      text: `신발 ${fit.statusLabel} · ${shoe.mm}`,
+      position: [round1(front.cx + front.hw), round1(soleTop + 3), round1(foot.maxZ - 3)],
       side: 1,
     });
   }
-  const maxX = Math.max(foot.maxX, cxMid + widest) + ease + 2;
+  const widest = Math.max(...bins.map((b) => b.hw)) + ease + 1;
+  const maxX = Math.max(foot.maxX, (foot.minX + foot.maxX) / 2 + widest) + 2;
   return {
     kind: 'shoes',
     fn,
-    solePrim,
-    collarY,
     shoeKind: kind,
-    bounds: { min: [-maxX, floor - sole - 1.5, heelZ - 2], max: [maxX, collarY + 3, toeZ + 2] },
-    meta: { toeExtra: round1(toeZ - foot.maxZ), collarY: round1(collarY), kind, labels },
+    collarMax: floor + L.H * st.collarBack,
+    bounds: { min: [-maxX, soleBot - 2, heelZ - 2], max: [maxX, floor + L.H * st.collarBack + 3, toeZ + 2] },
+    meta: { toeExtra: round1(toeZ - foot.maxZ), collarY: round1(floor + L.H * st.collarBack), collarFrontY: round1(floor + L.H * st.collarFront), sole: st.sole, kind, labels },
+    // 테스트·그림 확인용
+    collarY: floor + L.H * st.collarBack,
+    soleBottom: soleBot,
   };
 }
+
+const smoothU = (t) => {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+};
 
 export function shoeScene(sp) {
   return {
     bounds: sp.bounds,
     prepare(cx, cy, cz, hd) {
-      if (cy - hd > sp.collarY + 2) return null;
+      if (cy - hd > sp.collarMax + 2) return null;
       return {};
     },
     evalParts(_ctx, x, y, z) {
       const ax = x < 0 ? -x : x;
-      const upper = sp.fn(ax, y, z);
-      const sole = evalPrim(sp.solePrim, ax, y, z);
-      // 샌들은 발등 덮개를 낮게(목 높이에서 자름)
-      return { surf: smin(upper, sole, 0.5), cut: y - sp.collarY };
+      return { surf: sp.fn(ax, y, z), cut: -Infinity };
     },
   };
 }

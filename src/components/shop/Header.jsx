@@ -45,7 +45,7 @@ export default function Header({ user, cartCount, query, onSearch }) {
             </svg>
             <span>사진검색</span>
           </button>
-          <a href="#/tryon" className="header-link">
+          <a href="#/tryon" className="header-link tryon-link" title="코디 입어보기 — 상의·하의·신발을 내 체형 마네킹에 같이 입혀 봐요" aria-label="코디 입어보기">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 6.5a1.8 1.8 0 1 1 1.8-1.8c0 1-1.8 1.4-1.8 2.6l8.3 6.2a1.3 1.3 0 0 1-.8 2.4H4.5a1.3 1.3 0 0 1-.8-2.4z" />
             </svg>

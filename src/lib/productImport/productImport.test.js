@@ -455,3 +455,55 @@ describe('실측표 AI 읽기', () => {
     assert.equal(res.body.draft.sizeChart.status, 'none');
   });
 });
+
+describe('배포판(Vercel) 안전 장치', () => {
+  const fakeRes = () => {
+    const r = { code: 0, body: null };
+    r.status = (c) => ((r.code = c), r);
+    r.json = (b) => ((r.body = b), r);
+    return r;
+  };
+  const withEnv = async (patch, fn) => {
+    const keep = Object.fromEntries(Object.keys(patch).map((k) => [k, process.env[k]]));
+    for (const [k, v] of Object.entries(patch)) if (v == null) delete process.env[k]; else process.env[k] = v;
+    try { await fn(); } finally { for (const [k, v] of Object.entries(keep)) if (v == null) delete process.env[k]; else process.env[k] = v; }
+  };
+
+  test('배포판에서는 링크로 외부 페이지를 가져오지 않음(북마클릿 원자료는 그대로)', async () => {
+    await withEnv({ VERCEL: '1' }, async () => {
+      const r = fakeRes();
+      await importHandler({ method: 'POST', body: { url: 'https://www.musinsa.com/products/1' } }, r);
+      assert.equal(r.code, 403);
+      assert.equal(r.body.hostedOff, true);
+      const ok = fakeRes();
+      await importHandler({ method: 'POST', body: { raw: { url: 'https://www.musinsa.com/products/1', jsonLd: [{ '@type': 'Product', name: '티셔츠' }] } } }, ok);
+      assert.equal(ok.code, 200);
+    });
+  });
+
+  test('AI 키가 없으면 에러 대신 직접 입력 안내, 배포판은 외부 이미지 주소 거부', async () => {
+    await withEnv({ OPENROUTER_API_KEY: null, GEMINI_API_KEY: null, VERCEL: null }, async () => {
+      const r = fakeRes();
+      await readChartHandler({ method: 'POST', body: { category: 'top', imageBase64: 'aGVsbG8=', mime: 'image/png' } }, r);
+      assert.equal(r.code, 503);
+      assert.equal(r.body.noAiKey, true);
+      assert.match(r.body.error, /직접 입력/);
+    });
+    await withEnv({ OPENROUTER_API_KEY: 'test-key', VERCEL: '1' }, async () => {
+      const r = fakeRes();
+      await readChartHandler({ method: 'POST', body: { category: 'top', imageUrl: 'https://x.example/a.png' } }, r);
+      assert.equal(r.code, 403);
+      assert.equal(r.body.hostedOff, true);
+    });
+  });
+
+  test('배포판은 상품 저장을 막고 안내', async () => {
+    const { default: saveHandler } = await import('../../../api/products/save.js');
+    await withEnv({ VERCEL: '1' }, async () => {
+      const r = fakeRes();
+      await saveHandler({ method: 'POST', body: { draft: {} } }, r);
+      assert.equal(r.code, 403);
+      assert.match(r.body.error, /로컬/);
+    });
+  });
+});

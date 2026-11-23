@@ -459,10 +459,17 @@ test('신발 3D: 사이즈가 크면 앞코가 길고, 종류별 목 높이', ()
   assert.ok(big.meta.toeExtra > fitSize.meta.toeExtra + 1, `${big.meta.toeExtra} vs ${fitSize.meta.toeExtra}`);
   const formal = buildShoePlan(lower, body, { mm: body.footLength + 5, articleType: 'Formal Shoes' });
   assert.ok(formal.collarY < fitSize.collarY);
-  // 발을 감싸는지: 발 앞뒤 가운데에서 바닥 위 2cm 점은 신발 안(음수)
+  // 발을 감싸는지: 발 가운데 아래는 밑창(음수), 발등 위로 올라가면 갑피 껍데기를 지남(음수 구간이 있음)
   const midZ = (lower.foot.minZ + lower.foot.maxZ) / 2;
   const midX = (lower.foot.minX + lower.foot.maxX) / 2;
-  assert.ok(fitSize.fn(midX, lower.floor + 2, midZ) < 0);
+  assert.ok(fitSize.fn(midX, fitSize.soleBottom + 0.8, midZ) < 0, '밑창');
+  let covered = false;
+  for (let y = lower.floor + 3; y < lower.floor + 14; y += 0.1) if (fitSize.fn(midX, y, midZ) < 0) covered = true;
+  assert.ok(covered, '발등을 덮음');
+  // 운동화는 목(칼라)이 발목 아래까지 올라옴, 뒤꿈치 쪽이 앞보다 높음
+  assert.ok(fitSize.meta.collarY > fitSize.meta.collarFrontY && fitSize.meta.collarY > lower.floor + 8);
+  const sandal = buildShoePlan(lower, body, { mm: body.footLength + 5, articleType: 'Sandals' });
+  assert.ok(sandal.collarY < fitSize.collarY);
   const { input } = make('male');
   const r = buildShoeMesh(models.male, { body, height: input.height, shape: input, shoe: { mm: 270, articleType: 'Casual Shoes' }, fit: { status: 'fit', statusLabel: '적당' } });
   assert.ok(r.mesh.indices.length > 0);

@@ -5,7 +5,7 @@
 //       → 흉통이 두꺼우면 가슴이 천을 앞으로 밀고 그 아래(배 앞)에 공간이 생김.
 // 앞 기장 들림: 어깨(목옆점)에서 앞·뒤 중심선을 따라 같은 천 길이를 내려갔을 때 밑단 높이 차이(표준 체형 대비).
 // 그림용 판정일 뿐이며 fitPredict(핏 예측 로직)는 건드리지 않음.
-import { smin, roundCone, roundBox, evalPrim } from './sdf.js';
+import { smin, roundCone, roundBox, ellipsoid, evalPrim } from './sdf.js';
 import { effectiveSleeveLength, FIT } from '../fitPredict.js';
 import { NA, thetaOf, polarPerimeter } from './measure.js';
 import { rayHull } from './meshSection.js';
@@ -28,6 +28,9 @@ export const FRONT_LIFT_LABEL_MIN = 1.5;
 const SLICE = 1.0;
 /** 하의 위에 상의를 덮을 때 두 천 사이 간격(cm) */
 export const UNDERLAY_GAP = 0.2;
+/** 어깨 패드: 팔 쪽으로 기우는 각(도)과 끝을 감싸는 둥근 덩어리 반지름(x, y, z cm) */
+export const PAD_SLOPE = 9;
+export const PAD_CAP_R = [3.0, 2.2, 5.6];
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -287,19 +290,24 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
   /** 소매가 팔을 뚫지 않는 최소 반지름(손목까지만. 손은 소매 밖으로 나옴) */
   const armClear = (t) => (t <= arm.wristT ? arm.radiusAt(t) + FABRIC + 0.25 : 0);
 
-  let sleeveStart, sleeveShift = [0, 0, 0], pad = null, seam;
+  let sleeveStart, sleeveShift = [0, 0, 0], pad = null, padCap = null, seam;
   const wristR = plan.armR * 0.5;
   const cuffR = short ? Math.max(sleeveR * 0.9, plan.armR * 0.75 + FABRIC) : Math.max(wristR + 1.4, sleeveR * 0.45);
   if (structure === 'structured') {
-    // 어깨 패드: 목옆점 → 옷 어깨 끝까지 거의 수평으로 서 있는 판
+    // 어깨 패드: 목옆점 → 옷 어깨 끝. 구조감(서 있는 판)은 남기되 팔 쪽으로 살짝(PAD_SLOPE°) 기울고,
+    // 끝은 둥근 덩어리(타원체)로 말려 내려가 소매와 이어짐(직각 모서리 없음)
     const padY = L.shoulder + plan.armR * 0.12 + 0.6;
     const x0 = plan.neckR + 1.0, x1 = Math.max(gHalf, plan.shX - 1);
-    pad = roundBox([(x0 + x1) / 2, padY - 0.08 * (x1 - x0) * 0.5, zS], [(x1 - x0) / 2, 0.55, 5.6], 1.1, [0, 0, -4.5], { k: 0 });
+    const drop = Math.tan((PAD_SLOPE * Math.PI) / 180);
+    const xb = x1 - PAD_CAP_R[0] * 0.7; // 판은 둥근 끝 안쪽까지
+    const yAt = (x) => padY - (x - x0) * drop;
+    pad = roundBox([(x0 + xb) / 2, yAt((x0 + xb) / 2), zS], [(xb - x0) / 2, 0.55, 5.6], 1.1, [0, 0, -PAD_SLOPE], { k: 0 });
+    padCap = ellipsoid([x1 - PAD_CAP_R[0] * 0.55, yAt(x1) - PAD_CAP_R[1] * 0.45, zS], PAD_CAP_R, [0, 0, -PAD_SLOPE * 2.5], { k: 0 });
     // 소매는 패드 끝에 매달려 팔과 평행하게
     const sx = Math.max(arm.J[0], x1 - sleeveR * 0.75);
     sleeveShift = [sx - arm.J[0], 0, 0];
     sleeveStart = { t: 0, r: Math.max(sleeveR, plan.armR + 1.2) };
-    seam = [x1 + 0.6, padY, zS];
+    seam = [x1 + 0.6, yAt(x1) - 0.4, zS];
   } else {
     const seamT = Math.max(0, dropD); // 드롭 숄더면 솔기가 팔을 따라 dropD만큼 내려감
     sleeveStart = { t: seamT, r: Math.min(sleeveR * 1.04, plan.armR * 0.95 + 1.2) };
@@ -349,7 +357,7 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
     let maxX = loftT.maxR + 2, minZ = -loftT.maxR - 4, maxZ = loftT.maxR + 4;
     let minY = Math.min(backHemY, hemY(hemZf)) - 3, maxY = nb + 4;
     for (const p of sleevePrims) { maxX = Math.max(maxX, p.max[0] + 2); minY = Math.min(minY, p.min[1] - 2); minZ = Math.min(minZ, p.min[2] - 2); maxZ = Math.max(maxZ, p.max[2] + 2); }
-    if (pad) maxX = Math.max(maxX, pad.max[0] + 2);
+    if (pad) maxX = Math.max(maxX, pad.max[0] + 2, padCap.max[0] + 2);
     return { min: [-maxX, minY, minZ], max: [maxX, maxY, maxZ] };
   })();
 
@@ -365,6 +373,7 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
     loftT,
     sleevePrims,
     pad,
+    padCap,
     sleeveCut,
     neckRegion,
     hemY,
@@ -453,7 +462,7 @@ export function spreadCloseLabels(labels) {
 // ───────── SDF 장면(surfaceNets용) ─────────
 
 export function garmentScene(gp) {
-  const { loftT, sleevePrims, pad, sleeveCut, neckRegion, hemY, kJoin, torsoMinY, sleeveRange } = gp;
+  const { loftT, sleevePrims, pad, padCap, sleeveCut, neckRegion, hemY, kJoin, torsoMinY, sleeveRange } = gp;
   return {
     bounds: gp.bounds,
     prepare(cx, cy, cz, hd, band) {
@@ -468,7 +477,7 @@ export function garmentScene(gp) {
       let tS = 1e3, tC = -1e3, sS = 1e3, sC = -1e3;
       if (ctx.torso) {
         tS = loftT.fn(ax, y, z);
-        if (pad) tS = smin(tS, evalPrim(pad, ax, y, z), 0.8);
+        if (pad) tS = smin(smin(tS, evalPrim(pad, ax, y, z), 0.8), evalPrim(padCap, ax, y, z), 1.2);
         tC = Math.max(hemY(z) - y, -neckRegion(ax, y, z));
       }
       if (ctx.sleeve) {

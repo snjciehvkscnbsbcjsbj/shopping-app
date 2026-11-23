@@ -1,10 +1,11 @@
 import { ProductImage } from '../components/ProductList.jsx';
+import OutfitFromList from '../components/shop/OutfitFromList.jsx';
 import { productName, productBrand, productPrice, formatPrice } from '../lib/catalog.js';
 import { productPath } from '../lib/shop/router.js';
 import { cartCount, cartTotal } from '../lib/shop/userData.js';
 
 /** 장바구니 목록 (장바구니 화면·마이페이지에서 같이 씀) */
-export function CartView({ cart, byId, loading, onQty, onRemove }) {
+export function CartView({ cart, byId, loading, onQty, onRemove, onSetSlot }) {
   if (!cart.length) {
     return (
       <div className="empty-box">
@@ -57,6 +58,7 @@ export function CartView({ cart, byId, loading, onQty, onRemove }) {
         })}
       </ul>
       <div className="cart-summary">
+        {onSetSlot && <OutfitFromList entries={cart.map((x) => ({ product: byId.get(x.id), size: x.size })).filter((e) => e.product)} onSetSlot={onSetSlot} />}
         <div>
           <span>상품 {cartCount(cart)}개</span>
           <strong>{formatPrice(total)}</strong>

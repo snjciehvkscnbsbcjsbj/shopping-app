@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import BodyForm from '../components/BodyForm.jsx';
-import Mannequin from '../components/Mannequin.jsx';
+// 체형 미리보기: 옷 없이 3D 마네킹(회전 가능). three.js는 무거워서 이 탭을 열 때 불러옴
+const Mannequin3D = lazy(() => import('../components/Mannequin3D.jsx'));
 import RegisterPanel from '../components/RegisterPanel.jsx';
 import ProductList from '../components/ProductList.jsx';
+import OutfitFromList from '../components/shop/OutfitFromList.jsx';
 import { CartView } from './CartPage.jsx';
 import { axesData, localCatalog, useBody, profileSummary } from '../lib/shop/hooks.js';
 import { navigate } from '../lib/shop/router.js';
@@ -19,7 +21,7 @@ export default function MyPage({ tab, user, profile, onProfileChange, likes, lik
   const isAdmin = user.role === 'admin';
   const tabs = TABS.filter((t) => !t.admin || isAdmin);
   const active = tabs.some((t) => t.id === tab) ? tab : 'profile';
-  const { input, height, computed, body, shape } = useBody(profile);
+  const { input, height, computed, body, shape, referenceBody } = useBody(profile);
   const overrides = profile.overrides ?? {};
 
   const handleInputChange = (next) => {
@@ -85,11 +87,19 @@ export default function MyPage({ tab, user, profile, onProfileChange, likes, lik
             />
           </div>
           <div className="my-profile-preview">
-            <Mannequin body={body} height={height} shape={shape} showFitLabels={false} />
+            <Suspense fallback={<div className="mannequin3d loading">3D 마네킹 불러오는 중…</div>}>
+              <Mannequin3D body={body} height={height} shape={shape} referenceBody={referenceBody} garment={null} showFitLabels={false} />
+            </Suspense>
+            <p className="note">값을 바꾸면 바로 마네킹에 반영돼요. 끌어서 돌려 보세요.</p>
           </div>
         </div>
       )}
 
+      {active === 'likes' && likedList.length > 0 && cartProps.onSetSlot && (
+        <div className="likes-actions">
+          <OutfitFromList entries={likedList.map((p) => ({ product: p, size: null }))} onSetSlot={cartProps.onSetSlot} />
+        </div>
+      )}
       {active === 'likes' && (
         <ProductList
           products={likedList}

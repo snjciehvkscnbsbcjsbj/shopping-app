@@ -594,7 +594,11 @@ export function armGapBelowFold(model, P, L, need = ARM_GAP) {
     if (extra > worst.extra) worst = { ...worst, extra, y };
     // 판정 기준(want) 대비 가장 빠듯한 곳의 간격
     if (gap - want < (worst.margin ?? Infinity)) Object.assign(worst, { gap, margin: gap - want, at: y });
+    // 더 내려도 되는 각(라디안): 높이마다 (남는 간격 − 0.3cm) / 회전 반경 중 가장 작은 값
+    const slack = (gap - want - 0.3) / Math.max(5, pivotY - y);
+    worst.slack = Math.min(worst.slack ?? Infinity, slack);
   }
+  if (!Number.isFinite(worst.slack)) worst.slack = 0;
   return worst;
 }
 
@@ -615,7 +619,7 @@ export const MAX_ABDUCT = 0.17;
  * 팔 내림 각(도). MakeHuman 원본은 팔이 몸에서 꽤 벌어진 A자 자세라, 어깨 관절을 중심으로 이만큼 몸 쪽으로 내림.
  * 몸이 두꺼워 팔과 몸통 사이 간격(ARM_GAP)이 모자라면 맞춤 단계에서 필요한 만큼만 덜 내림(겹침 방지).
  */
-export const ARM_DOWN_DEG = 0;
+export const ARM_DOWN_DEG = 6;
 /** 팔과 몸통 사이 최소 간격(cm, 키 170 기준) */
 export const ARM_GAP = 2.2;
 
@@ -720,10 +724,12 @@ export function fitMannequin(model, body, height, shape = {}, opts = {}) {
     prm.torsoScale *= clamp(body.torsoLength / m.torsoLength, 0.9, 1.1);
     prm.headScale *= clamp(body.headRatio / m.headRatio, 0.9, 1.1);
     prm.armScale = clamp(prm.armScale * (body.armLength / m.armLength), ARM_SCALE[0], ARM_SCALE[1]);
-    // TODO(팔 내리기): 새 판정(armGapBelowFold)은 여자 모델에서 아직 팔이 최대 벌림으로 남는 문제를 확인 중 → 기본은 예전 판정
-    const g = armGap(model, P, res.L, res.arm.wrist[1], need, { legacy: opts.legacyArmGap ?? true });
-    // 간격이 모자라면 그만큼 팔을 다시 올림(내린 각 → 원래 자세 → 최대 벌림 순)
+    // 새 판정(겨드랑이 접힘 아래만 봄)이 기본. legacyArmGap: true면 예전 판정(비교용)
+    const g = armGap(model, P, res.L, res.arm.wrist[1], need, { legacy: opts.legacyArmGap ?? false });
+    // 간격이 모자라면 그만큼 팔을 다시 올림(내린 각 → 원래 자세 → 최대 벌림 순).
+    // 새 판정은 앞 반복에서 올렸던 팔이 여유가 생기면 다시 내림(요청한 각까지만): 초반 반복의 일시적인 끼임에 묶이지 않게
     if (g.extra > 0.004) prm.abduct = clamp(prm.abduct + g.extra, -armDown, MAX_ABDUCT);
+    else if (!opts.legacyArmGap && g.slack > 0.004 && prm.abduct > -armDown) prm.abduct = Math.max(-armDown, prm.abduct - g.slack * 0.7);
   }
   P = deform(model, prm);
   res = measureBody(model, P);

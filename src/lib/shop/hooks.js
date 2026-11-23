@@ -144,6 +144,8 @@ export function useBody(profile, previewGender = null) {
       torsoDepth: viewInput.torsoDepth,
       muscleMass: viewInput.muscleMass,
       shoulderFrame: viewInput.shoulderFrame,
+      // 비교용 디버그: 주소에 ?arms=legacy 가 있으면 예전 팔 자세(예전 간격 판정, 내림 0°)로 그림
+      ...(typeof window !== 'undefined' && /[?&]arms=legacy(&|$)/.test(window.location.search) ? { legacyArmGap: true, armDownDeg: 0 } : {}),
     }),
     [viewInput.gender, viewInput.bodyFat, viewInput.torsoDepth, viewInput.muscleMass, viewInput.shoulderFrame],
   );

@@ -103,12 +103,23 @@ function CameraRig({ controlsRef, targetAzimuth, onArrive, target }) {
  * 3D 위치에 붙는 핏 라벨. 상자는 화면에서 몸 바깥쪽으로 펼침:
  * 회전해서 기준점이 몸 중심선의 왼쪽에 보이면 왼쪽, 오른쪽이면 오른쪽(뒤에서 봐도 겹치지 않게)
  */
-function FitTag({ label }) {
+const overlaps = (a, b) => a.l < b.r + 4 && a.r + 4 > b.l && a.t < b.b + 2 && a.b + 2 > b.t;
+
+/**
+ * 3D 위치에 붙는 핏 라벨. 상자는 화면에서 몸 바깥쪽으로 펼침:
+ * 회전해서 기준점이 몸 중심선의 왼쪽에 보이면 왼쪽, 오른쪽이면 오른쪽(뒤에서 봐도 겹치지 않게)
+ * 화면이 좁아(폰) 앞 라벨과 겹치거나 화면 밖으로 나가면 작은 점으로 접고, 점을 누르면 펼침.
+ * registry: 라벨 번호 → 이번 프레임 화면 상자(앞 번호 라벨이 우선)
+ */
+function FitTag({ label, index, registry }) {
   const p = label.position.map((v) => v * CM);
   const [side, setSide] = useState(label.side);
   const [behind, setBehind] = useState(false);
-  const { camera } = useThree();
+  const [collapsed, setCollapsed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const { camera, size } = useThree();
   const tmp = useMemo(() => ({ a: new THREE.Vector3(), c: new THREE.Vector3() }), []);
+  useEffect(() => () => registry.delete(index), [registry, index]);
   useFrame(() => {
     // 카메라 반대편(몸 뒤쪽)에 있는 기준점의 라벨은 흐리게
     const hx = p[0], hz = p[2];
@@ -116,16 +127,33 @@ function FitTag({ label }) {
     const cl = Math.hypot(camera.position.x, camera.position.z) || 1;
     const isBehind = (hx * camera.position.x + hz * camera.position.z) / (hl * cl) < -0.25;
     if (isBehind !== behind) setBehind(isBehind);
-    if (label.side === 0) return;
-    const ax = tmp.a.set(p[0], p[1], p[2]).project(camera).x;
-    const cx = tmp.c.set(0, p[1], 0).project(camera).x;
-    const next = Math.abs(ax - cx) < 0.004 ? side : ax > cx ? 1 : -1;
-    if (next !== side) setSide(next);
+    const v = tmp.a.set(p[0], p[1], p[2]).project(camera);
+    let s = side;
+    if (label.side !== 0) {
+      const cx = tmp.c.set(0, p[1], 0).project(camera).x;
+      s = Math.abs(v.x - cx) < 0.004 ? side : v.x > cx ? 1 : -1;
+      if (s !== side) setSide(s);
+    }
+    // 화면 상자(px): 글자 수로 폭을 어림(12.5px 글자 + 여백)
+    const sx = ((v.x + 1) / 2) * size.width, sy = ((1 - v.y) / 2) * size.height;
+    const w = label.text.length * 12.5 + 22;
+    const dy = label.nudge && s !== 0 ? label.nudge * 13 : 0;
+    const rect =
+      s === 0 ? { l: sx - w / 2, r: sx + w / 2, t: sy + 10, b: sy + 34 } : s === 1 ? { l: sx + 30, r: sx + 30 + w, t: sy - 12 + dy, b: sy + 12 + dy } : { l: sx - 30 - w, r: sx - 30, t: sy - 12 + dy, b: sy + 12 + dy };
+    let hide = rect.l < 2 || rect.r > size.width - 2;
+    for (const [j, o] of registry) if (j < index && !o.collapsed && overlaps(rect, o.rect)) hide = true;
+    registry.set(index, { rect, collapsed: hide });
+    if (hide !== collapsed) setCollapsed(hide);
   });
+  const folded = collapsed && !open;
   return (
-    <Html position={p} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
-      <div className={`tag3d ${label.status} side${side}${behind ? ' behind' : ''}`}>
-        <i className="dot" />
+    <Html position={p} zIndexRange={[open ? 40 : 30, 0]} style={{ pointerEvents: 'none' }}>
+      <div className={`tag3d ${label.status} side${side}${behind ? ' behind' : ''}${folded ? ' folded' : ''}${collapsed && open ? ' opened' : ''}`}>
+        {collapsed ? (
+          <button type="button" className="dot dot-btn" aria-label={open ? `${label.text} 접기` : `${label.text} 보기`} aria-expanded={open} onClick={() => setOpen((o) => !o)} />
+        ) : (
+          <i className="dot" />
+        )}
         {/* nudge: 가까운 라벨끼리 겹치지 않게 글자 상자만 위(−1)/아래(+1)로 13px 이동(상자 끝은 연결선에 닿음) */}
         <span style={label.nudge && side !== 0 ? { transform: `translateY(calc(-50% + ${label.nudge * 13}px))` } : undefined}>{label.text}</span>
       </div>
@@ -157,7 +185,7 @@ export default function Mannequin3D({
   const [compare, setCompare] = useState(false);
   const controlsRef = useRef(null);
 
-  const shapeObj = { gender: shape.gender, bodyFat: shape.bodyFat, torsoDepth: shape.torsoDepth, muscleMass: shape.muscleMass, shoulderFrame: shape.shoulderFrame };
+  const shapeObj = { gender: shape.gender, bodyFat: shape.bodyFat, torsoDepth: shape.torsoDepth, muscleMass: shape.muscleMass, shoulderFrame: shape.shoulderFrame, ...(shape.armDownDeg != null ? { armDownDeg: shape.armDownDeg } : {}), ...(shape.legacyArmGap ? { legacyArmGap: true } : {}) };
   const bodyKey = JSON.stringify([body, height, shapeObj]);
   const bodyPayload = useMemo(() => ({ body, height, shape: shapeObj }), [bodyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const bodyRes = useMeshWorker('body', bodyPayload, bodyKey);
@@ -231,6 +259,8 @@ export default function Mannequin3D({
   const targetY = height * 0.52 * CM;
   const target = [0, targetY, 0];
   // 상의·하의·신발 라벨을 합쳐 같은 쪽에서 가까운 것끼리 다시 벌림
+  // 라벨 화면 상자 모음(겹치면 접기). 라벨 목록이 바뀌면 새로
+  const tagRegistry = useMemo(() => new Map(), [garmentRes.result, bottomRes.result, shoesRes.result, showFitLabels]); // eslint-disable-line react-hooks/exhaustive-deps
   const labels = useMemo(() => {
     if (!showFitLabels) return [];
     const all = [
@@ -279,8 +309,8 @@ export default function Mannequin3D({
             {garmentGeom && <mesh geometry={garmentGeom} material={clothMat} renderOrder={2} />}
             {compare && prevGeom && <mesh geometry={prevGeom} material={ghostMat} renderOrder={10} />}
           </group>
-          {labels.map((l) => (
-            <FitTag key={l.part} label={l} />
+          {labels.map((l, i) => (
+            <FitTag key={l.part} label={l} index={i} registry={tagRegistry} />
           ))}
 
           <ContactShadows position={[0, 0.001, 0]} opacity={bg === 'dark' ? 0.75 : 0.45} scale={2.6} blur={2.2} far={1.4} resolution={512} color="#000" />

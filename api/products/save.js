@@ -2,9 +2,11 @@
 //   { draft }
 import { draftToProduct, validateDraft } from '../../src/lib/productImport/toProduct.js';
 import { saveProduct } from '../_lib/catalogStore.js';
+import { isHosted, HOSTED_SAVE_OFF } from '../_lib/deploy.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 지원합니다.' });
+  if (isHosted()) return res.status(403).json({ error: HOSTED_SAVE_OFF, hostedOff: true });
   const draft = req.body?.draft;
   const errors = validateDraft(draft);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), errors });

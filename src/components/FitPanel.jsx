@@ -107,7 +107,8 @@ export default function FitPanel({
               >
                 {s.label}
                 {s.label === recommended && <em> 추천</em>}
-                <small>{STOCK_LABEL[s.stock?.status] ?? ''}</small>
+                {/* 재고를 모르는 상품('재고 확인 필요')은 버튼마다 쓰지 않고 아래 안내 한 줄로 */}
+                {s.stock?.status && s.stock.status !== 'unknown' && <small>{STOCK_LABEL[s.stock.status]}</small>}
               </button>
             ))}
           </div>

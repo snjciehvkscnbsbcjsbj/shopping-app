@@ -59,6 +59,7 @@ export default function App() {
     loading: catalog.loading,
     onQty: (id, size, qty) => update((d) => ({ ...d, cart: setCartQty(d.cart, id, size, qty) })),
     onRemove: (id, size) => update((d) => ({ ...d, cart: removeFromCart(d.cart, id, size) })),
+    onSetSlot,
   };
 
   if (!session.ready) return <div className="splash">ONME</div>;

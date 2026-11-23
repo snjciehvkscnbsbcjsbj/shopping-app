@@ -5,6 +5,7 @@
 import { normalizeImport } from '../../src/lib/productImport/normalize.js';
 import { extractFromHtml } from '../../src/lib/productImport/htmlExtract.js';
 import { fetchLimited } from '../_lib/safeFetch.js';
+import { isHosted, HOSTED_FETCH_OFF } from '../_lib/deploy.js';
 
 const BLOCKED_HINT = '사이트가 서버의 요청을 막았습니다. 브라우저에서 상품 페이지를 열고 북마클릿을 눌러 주세요.';
 
@@ -16,6 +17,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ draft: normalizeImport(raw), via: 'bookmarklet' });
     }
     if (typeof url === 'string' && url.trim()) {
+      // 배포판에서는 서버가 외부 페이지를 대신 가져오지 않음(남의 사이트를 우리 서버가 긁는 통로가 되지 않게)
+      if (isHosted()) return res.status(403).json({ error: HOSTED_FETCH_OFF, hostedOff: true });
       let page;
       try {
         page = await fetchLimited(url.trim(), {
