@@ -55,6 +55,7 @@ export default function FitPanel({
   fit,
   showFitLabels,
   onShowFitLabelsChange,
+  slots = [], // 하의·신발 슬롯 핏 결과: [{ key, title, product, sizeLabel, onSizeChange, recommended, sizes, result, advice, onRemove }]
 }) {
   const size = product?.sizes.find((s) => s.label === sizeLabel);
 
@@ -63,6 +64,7 @@ export default function FitPanel({
       <label className="field">
         상의
         <select value={product?.id ?? ''} onChange={(e) => onProductChange(e.target.value)}>
+          {!product && <option value="">상의 없음 — 골라 주세요</option>}
           {groupTops(tops).map(([label, list]) => (
             <optgroup key={label} label={label}>
               {list.map((p) => (
@@ -158,6 +160,65 @@ export default function FitPanel({
           )}
         </>
       )}
+
+      {slots.map((s) => (
+        <SlotFit key={s.key} slot={s} />
+      ))}
     </div>
   );
 }
+
+/** 하의·신발 슬롯: 사이즈 선택 + 핏 결과(부위별 또는 발 길이) */
+function SlotFit({ slot }) {
+  const { title, product, sizeLabel, onSizeChange, recommended, sizes, result, advice = [] } = slot;
+  return (
+    <section className="slot-fit">
+      <h3>
+        {title}
+        <span className="slot-name">
+          {productBrand(product) ? `${productBrand(product)} · ` : ''}
+          {productName(product)}
+        </span>
+      </h3>
+      <div className="sizes" role="radiogroup" aria-label={`${title} 사이즈`}>
+        {product.sizes.map((s) => {
+          const r = sizes?.find((x) => x.size === s.label);
+          return (
+            <button
+              key={s.label}
+              type="button"
+              role="radio"
+              aria-checked={s.label === sizeLabel}
+              className={s.label === sizeLabel ? 'on' : ''}
+              onClick={() => onSizeChange(s.label)}
+            >
+              {s.label}
+              {s.label === recommended && <em> 추천</em>}
+              {r && <small>{r.parts ? FIT_SUMMARY_LABEL[r.status] : r.statusLabel}</small>}
+            </button>
+          );
+        })}
+      </div>
+      {advice.map((a) => (
+        <p key={a} className="advice">
+          {a}
+        </p>
+      ))}
+      {result?.summary && (
+        <p className="summary">
+          <strong>{sizeLabel}</strong> {result.summary}
+        </p>
+      )}
+      <ul className="fit-list">
+        {(result?.parts ?? (result ? [{ part: 'length', status: result.status, statusLabel: result.statusLabel, message: `길이: ${result.message}` }] : [])).map((p) => (
+          <li key={p.part} className={`${p.status}${p.statusLabel === '수선' ? ' alter' : ''}`}>
+            <span className="badge">{p.statusLabel}</span>
+            {p.message}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const FIT_SUMMARY_LABEL = { fit: '잘 맞음', loose: '여유', tight: '작음' };

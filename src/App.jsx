@@ -11,7 +11,7 @@ import MyPage from './pages/MyPage.jsx';
 import { useCatalog, useSession, bodyFromProfile, defaultProfile } from './lib/shop/hooks.js';
 import { useHashRoute, navigate, PUBLIC_ROUTES } from './lib/shop/router.js';
 import { fitBadges } from './lib/shop/shopFit.js';
-import { toggleLike, addToCart, setCartQty, removeFromCart, cartCount } from './lib/shop/userData.js';
+import { toggleLike, addToCart, setCartQty, removeFromCart, cartCount, setOutfitSlot, emptyOutfit } from './lib/shop/userData.js';
 import { isTopLike } from './lib/catalog.js';
 import { IMPORT_QUERY } from './lib/productImport/bookmarklet.js';
 import { DATASET_SOURCE_LABEL } from './lib/datasetCatalog/convert.js';
@@ -52,6 +52,7 @@ export default function App() {
   const { update } = session;
   const onToggleLike = useCallback((id) => update((d) => ({ ...d, likes: toggleLike(d.likes, id) })), [update]);
   const onAddToCart = useCallback((id, size) => update((d) => ({ ...d, cart: addToCart(d.cart, { id, size }) })), [update]);
+  const onSetSlot = useCallback((slot, item) => update((d) => ({ ...d, outfit: setOutfitSlot(d.outfit, slot, item) })), [update]);
   const cartProps = {
     cart,
     byId,
@@ -88,7 +89,21 @@ export default function App() {
       );
       break;
     case 'tryon':
-      page = <TryOnPage product={byId.get(route.id)} tops={tops} loading={catalog.loading} profile={profile} />;
+      page = (
+        <TryOnPage
+          routeId={route.id}
+          products={catalog.all}
+          byId={byId}
+          tops={tops}
+          loading={catalog.loading}
+          profile={profile}
+          outfit={session.data.outfit ?? emptyOutfit()}
+          onSetSlot={onSetSlot}
+          likes={likes}
+          cart={cart}
+          badges={badges}
+        />
+      );
       break;
     case 'cart':
       page = <CartPage {...cartProps} />;

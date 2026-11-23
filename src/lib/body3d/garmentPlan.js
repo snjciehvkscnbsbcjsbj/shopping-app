@@ -26,6 +26,8 @@ export const FRONT_LIFT_GAIN = 2.5;
 /** 앞 기장 들림을 라벨로 보여줄 최소 높이 차(cm) */
 export const FRONT_LIFT_LABEL_MIN = 1.5;
 const SLICE = 1.0;
+/** 하의 위에 상의를 덮을 때 두 천 사이 간격(cm) */
+export const UNDERLAY_GAP = 0.2;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -79,7 +81,7 @@ function heightAtArcLength(pts, len) {
  * 몸판 극좌표 단면 표 만들기.
  * @returns { slices: [{ y, zc, rb[], rg[], cap[] }], y0, chestEaseOffset }
  */
-function buildTorsoProfile(plan, body, garment, hemBottomY) {
+function buildTorsoProfile(plan, body, garment, hemBottomY, underlay = null) {
   const { L } = plan;
   const yTop = L.neckBase + 3;
   const yBot = hemBottomY - 3;
@@ -104,6 +106,9 @@ function buildTorsoProfile(plan, body, garment, hemBottomY) {
         if (e > sl.rb[i]) sl.cap[i] = e - 0.6;
       }
     }
+    // 하의를 같이 입으면 하의 바깥면을 '몸'으로 봄 → 상의 밑단이 하의 위로 덮임(넣어 입지 않음)
+    const u = underlay?.(y);
+    if (u) for (let i = 0; i < NA; i++) sl.rb[i] = Math.max(sl.rb[i], u[i] + UNDERLAY_GAP);
   }
   // 2) 가슴 높이에서 둘레가 옷 둘레가 되도록 여유 δ를 찾음(각도별 가중치 분배)
   const withEase = (sl, delta, ramp = 1) => {
@@ -176,8 +181,8 @@ function buildTorsoProfile(plan, body, garment, hemBottomY) {
   return { slices, delta, chestSlice };
 }
 
-/** 극좌표 단면 표 → 거리 함수(Catmull-Rom 보간) */
-function makePolarLoft(slices) {
+/** 극좌표 단면 표 → 거리 함수(Catmull-Rom 보간). 하의 허리·엉덩이 판(lowerPlan.js)도 같이 씀 */
+export function makePolarLoft(slices) {
   const n = slices.length;
   const yTop = slices[0].y;
   const R = new Float32Array(n * NA);
@@ -246,7 +251,7 @@ export function buildGarmentPlan(plan, body, garment, opts = {}) {
 
   // ── 길이: 총장은 목뒤점에서 뒤 중심선을 따라 잰 천 길이
   const roughHem = L.neckBase - garment.totalLength - 4;
-  const prof = buildTorsoProfile(plan, body, garment, roughHem - 6);
+  const prof = buildTorsoProfile(plan, body, garment, roughHem - 6, opts.underlay ?? null);
   const { slices } = prof;
   const { back: backHemY, front: rawFrontHemY } = hemHeights(plan, slices, garment.totalLength);
   // 표준 체형에서도 앞·뒤 경로 차가 조금 있음 → 옷 패턴은 표준 체형에 맞춰져 있다고 보고 그 차이는 빼고 계산

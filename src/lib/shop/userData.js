@@ -2,8 +2,14 @@
 
 export const userDataKey = (username) => `onme.user.${username}`;
 
-/** 데모 계정 체형: 키 178cm 남성, 어깨 넓음·흉통 두꺼움·근육질 (핏 배지가 다양하게 나오도록) */
+/**
+ * 데모 계정 체형: 키 178cm 남성, 어깨 넓음·흉통 두꺼움·근육질·허벅지 두꺼움 (핏 배지가 다양하게 나오도록).
+ * 하체·발은 일부만 직접 입력(발 길이 270mm, 발볼 넓음) → 화면에 '직접 입력'과 '추정'이 같이 보임.
+ * version이 오르면 이미 저장된 데모 프로필을 한 번 새 값으로 바꿈.
+ */
+export const DEMO_PROFILE_VERSION = 2;
 export const DEMO_PROFILE = {
+  version: DEMO_PROFILE_VERSION,
   input: {
     gender: 'male',
     height: 178,
@@ -13,20 +19,41 @@ export const DEMO_PROFILE = {
     muscleMass: 'muscular',
     headSize: 'normal',
     torsoLength: 'normal',
+    thigh: 'thick',
   },
-  overrides: {},
+  overrides: { footLength: '270', footWidth: 'wide' },
 };
 
-export const emptyUserData = () => ({ profile: null, likes: [], cart: [] });
+/** 3D 코디 슬롯. 각 슬롯은 { id, size } 또는 null(size가 null이면 추천 사이즈) */
+export const OUTFIT_SLOTS = ['top', 'bottom', 'shoes'];
+export const emptyOutfit = () => ({ top: null, bottom: null, shoes: null });
+
+export function normalizeOutfit(o) {
+  const out = emptyOutfit();
+  for (const slot of OUTFIT_SLOTS) {
+    const v = o?.[slot];
+    if (v && typeof v.id === 'string') out[slot] = { id: v.id, size: typeof v.size === 'string' ? v.size : null };
+  }
+  return out;
+}
+
+/** 슬롯 하나만 바꾸고 나머지는 유지 */
+export function setOutfitSlot(outfit, slot, item) {
+  if (!OUTFIT_SLOTS.includes(slot)) return outfit;
+  return { ...normalizeOutfit(outfit), [slot]: item ? { id: item.id, size: item.size ?? null } : null };
+}
+
+export const emptyUserData = () => ({ profile: null, likes: [], cart: [], outfit: emptyOutfit() });
 
 export function loadUserData(storage, username) {
   try {
     const raw = storage.getItem(userDataKey(username));
     const d = raw ? JSON.parse(raw) : {};
     return {
-      profile: d.profile?.input ? { input: d.profile.input, overrides: d.profile.overrides ?? {} } : null,
+      profile: d.profile?.input ? { ...(d.profile.version ? { version: d.profile.version } : {}), input: d.profile.input, overrides: d.profile.overrides ?? {} } : null,
       likes: Array.isArray(d.likes) ? d.likes.filter((x) => typeof x === 'string') : [],
       cart: Array.isArray(d.cart) ? d.cart.filter((x) => x && typeof x.id === 'string' && x.size) : [],
+      outfit: normalizeOutfit(d.outfit),
     };
   } catch {
     return emptyUserData();

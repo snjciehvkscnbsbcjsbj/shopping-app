@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import axesData from '../../../data/bodyAxes.json';
 import localCatalog from '../../../data/products.json';
-import { computeMeasurements, defaultBodyInput, clampMeasurement } from '../bodyMeasurements.js';
+import { computeMeasurements, defaultBodyInput, resolveBody } from '../bodyMeasurements.js';
 import { mergeCatalogs } from '../catalog.js';
 import { browserStorage, createAuth } from './auth.js';
-import { loadUserData, saveUserData, emptyUserData, DEMO_PROFILE } from './userData.js';
+import { loadUserData, saveUserData, emptyUserData, DEMO_PROFILE, DEMO_PROFILE_VERSION } from './userData.js';
 
 export { axesData, localCatalog };
 
@@ -39,7 +39,8 @@ let demoReady = null;
 function ensureDemoOnce() {
   demoReady ??= auth.ensureDemo().then((created) => {
     const d = loadUserData(storage, 'demo');
-    if (created || !d.profile) saveUserData(storage, 'demo', { ...d, profile: DEMO_PROFILE });
+    // 새로 만들었거나, 예전 버전 데모 프로필(하체·발 값 없음)이면 새 프로필로
+    if (created || !d.profile || (d.profile.version ?? 1) < DEMO_PROFILE_VERSION) saveUserData(storage, 'demo', { ...d, profile: DEMO_PROFILE });
   });
   return demoReady;
 }
@@ -107,37 +108,30 @@ export function useSession() {
 
 /** 체형 입력 + 직접 수정값 → 치수 (핏 배지용, 미리보기 없음) */
 export function bodyFromProfile(profile) {
-  const input = profile?.input ?? defaultBodyInput(axesData, 'male');
+  const input = { ...defaultBodyInput(axesData, profile?.input?.gender ?? 'male'), ...(profile?.input ?? {}) };
   const height = Number(input.height) || axesData.genders[input.gender].defaultHeight;
-  const out = computeMeasurements(axesData, { ...input, height });
-  for (const [key, raw] of Object.entries(profile?.overrides ?? {})) {
-    const n = Number(raw);
-    if (raw !== '' && Number.isFinite(n)) out[key] = clampMeasurement(axesData, key, n);
-  }
-  return out;
+  return resolveBody(axesData, { ...input, height }, profile?.overrides).body;
 }
 
 /**
  * 마네킹용 체형. previewGender가 있으면 그 성별 표준 키 + 내 체형 축 선택(프로필은 그대로, 수정값은 안 씀)
  */
 export function useBody(profile, previewGender = null) {
-  const input = profile?.input ?? defaultBodyInput(axesData, 'male');
+  // 예전에 저장된 프로필에 새 축(허벅지 등)이 없으면 기본 단계로 채움
+  const rawInput = profile?.input;
+  const input = useMemo(() => ({ ...defaultBodyInput(axesData, rawInput?.gender ?? 'male'), ...(rawInput ?? {}) }), [rawInput]);
   const overrides = profile?.overrides ?? {};
   const viewInput = useMemo(
     () => (previewGender ? { ...input, gender: previewGender, height: axesData.genders[previewGender].defaultHeight } : input),
     [input, previewGender],
   );
   const height = Number(viewInput.height) || axesData.genders[viewInput.gender].defaultHeight;
-  const computed = useMemo(() => computeMeasurements(axesData, { ...viewInput, height }), [viewInput, height]);
-  const body = useMemo(() => {
-    if (previewGender) return computed;
-    const out = { ...computed };
-    for (const [key, raw] of Object.entries(overrides)) {
-      const n = Number(raw);
-      if (raw !== '' && Number.isFinite(n)) out[key] = clampMeasurement(axesData, key, n);
-    }
-    return out;
-  }, [computed, overrides, previewGender]);
+  // computed: 추정값(발볼 포함), body: 직접 입력 우선, source: 치수별 '추정'/'직접 입력'
+  const computed = useMemo(() => resolveBody(axesData, { ...viewInput, height }).body, [viewInput, height]);
+  const { body, source } = useMemo(
+    () => (previewGender ? { body: computed, source: {} } : resolveBody(axesData, { ...viewInput, height }, overrides)),
+    [computed, overrides, previewGender, viewInput, height],
+  );
   // 같은 성별·키의 표준 체형(모든 축 '보통'): 3D 옷의 앞 기장 들림 기준
   const referenceBody = useMemo(
     () => computeMeasurements(axesData, { ...defaultBodyInput(axesData, viewInput.gender), height }),
@@ -153,7 +147,7 @@ export function useBody(profile, previewGender = null) {
     }),
     [viewInput.gender, viewInput.bodyFat, viewInput.torsoDepth, viewInput.muscleMass, viewInput.shoulderFrame],
   );
-  return { input, viewInput, height, computed, body, referenceBody, shape };
+  return { input, viewInput, height, computed, body, source, referenceBody, shape };
 }
 
 /** 체형 요약 한 줄 (예: "남성 · 178cm · 어깨 넓음 · 근육질") */

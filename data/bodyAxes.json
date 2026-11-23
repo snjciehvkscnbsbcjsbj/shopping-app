@@ -1,36 +1,110 @@
 {
   "version": 1,
   "description": "체형 축과 단계, 그리고 (성별 + 키 + 축 단계 조합) → 기본 치수 변환 규칙. 모든 길이 단위는 cm.",
-
   "measurements": {
-    "shoulderWidth": { "label": "어깨너비", "unit": "cm", "kind": "length", "note": "어깨 끝점 사이 직선 거리" },
-    "chestCirc":     { "label": "가슴둘레", "unit": "cm", "kind": "circumference" },
-    "waistCirc":     { "label": "허리둘레", "unit": "cm", "kind": "circumference" },
-    "armCirc":       { "label": "팔둘레",   "unit": "cm", "kind": "circumference", "note": "위팔 가장 두꺼운 부분" },
-    "armLength":     { "label": "팔길이",   "unit": "cm", "kind": "length", "note": "어깨 끝점 ~ 손목" },
-    "torsoLength":   { "label": "상체길이", "unit": "cm", "kind": "length", "note": "목뒤점(경추) ~ 허리선" },
-    "chestDepth":    { "label": "가슴 두께(앞뒤)", "unit": "cm", "kind": "depth", "note": "가슴 높이에서 앞(가슴)~뒤(등) 직선 거리. 옆모습 두께" },
-    "bellyDepth":    { "label": "배 두께(앞뒤)",   "unit": "cm", "kind": "depth", "note": "허리(배꼽) 높이에서 앞(배)~뒤(허리) 직선 거리" },
-    "headRatio":     { "label": "머리 비율", "unit": "ratio", "kind": "ratio", "note": "머리 높이 ÷ 키. 0.133 ≈ 7.5등신" }
+    "shoulderWidth": {
+      "label": "어깨너비",
+      "unit": "cm",
+      "kind": "length",
+      "note": "어깨 끝점 사이 직선 거리"
+    },
+    "chestCirc": {
+      "label": "가슴둘레",
+      "unit": "cm",
+      "kind": "circumference"
+    },
+    "waistCirc": {
+      "label": "허리둘레",
+      "unit": "cm",
+      "kind": "circumference"
+    },
+    "armCirc": {
+      "label": "팔둘레",
+      "unit": "cm",
+      "kind": "circumference",
+      "note": "위팔 가장 두꺼운 부분"
+    },
+    "armLength": {
+      "label": "팔길이",
+      "unit": "cm",
+      "kind": "length",
+      "note": "어깨 끝점 ~ 손목"
+    },
+    "torsoLength": {
+      "label": "상체길이",
+      "unit": "cm",
+      "kind": "length",
+      "note": "목뒤점(경추) ~ 허리선"
+    },
+    "chestDepth": {
+      "label": "가슴 두께(앞뒤)",
+      "unit": "cm",
+      "kind": "depth",
+      "note": "가슴 높이에서 앞(가슴)~뒤(등) 직선 거리. 옆모습 두께"
+    },
+    "bellyDepth": {
+      "label": "배 두께(앞뒤)",
+      "unit": "cm",
+      "kind": "depth",
+      "note": "허리(배꼽) 높이에서 앞(배)~뒤(허리) 직선 거리"
+    },
+    "headRatio": {
+      "label": "머리 비율",
+      "unit": "ratio",
+      "kind": "ratio",
+      "note": "머리 높이 ÷ 키. 0.133 ≈ 7.5등신"
+    },
+    "hipCirc": {
+      "label": "엉덩이둘레",
+      "unit": "cm",
+      "kind": "circumference",
+      "note": "엉덩이에서 가장 튀어나온 곳의 둘레"
+    },
+    "thighCirc": {
+      "label": "허벅지둘레",
+      "unit": "cm",
+      "kind": "circumference",
+      "note": "가랑이 바로 아래 허벅지 둘레"
+    },
+    "inseam": {
+      "label": "다리 안쪽 길이(인심)",
+      "unit": "cm",
+      "kind": "length",
+      "note": "가랑이 ~ 바닥(맨발) 직선 길이. 바지 총장 판정 기준"
+    },
+    "footLength": {
+      "label": "발 길이",
+      "unit": "mm",
+      "kind": "length",
+      "note": "뒤꿈치 ~ 가장 긴 발가락 끝. 신발 사이즈(mm) 판정 기준"
+    }
   },
-
-  "height": { "label": "키", "unit": "cm", "min": 140, "max": 200, "step": 1 },
-
+  "height": {
+    "label": "키",
+    "unit": "cm",
+    "min": 140,
+    "max": 200,
+    "step": 1
+  },
   "genders": {
     "male": {
       "label": "남성",
       "referenceHeight": 174,
       "defaultHeight": 174,
       "base": {
-        "shoulderWidth": 45.0,
-        "chestCirc": 96.0,
-        "waistCirc": 82.0,
-        "armCirc": 30.0,
-        "armLength": 59.0,
-        "torsoLength": 47.0,
-        "chestDepth": 23.0,
+        "shoulderWidth": 45,
+        "chestCirc": 96,
+        "waistCirc": 82,
+        "armCirc": 30,
+        "armLength": 59,
+        "torsoLength": 47,
+        "chestDepth": 23,
         "bellyDepth": 21.5,
-        "headRatio": 0.133
+        "headRatio": 0.133,
+        "hipCirc": 96,
+        "thighCirc": 55,
+        "inseam": 79,
+        "footLength": 262
       }
     },
     "female": {
@@ -39,27 +113,48 @@
       "defaultHeight": 161,
       "base": {
         "shoulderWidth": 38.5,
-        "chestCirc": 84.0,
-        "waistCirc": 70.0,
-        "armCirc": 26.0,
-        "armLength": 54.0,
-        "torsoLength": 41.0,
-        "chestDepth": 21.0,
-        "bellyDepth": 19.0,
-        "headRatio": 0.137
+        "chestCirc": 84,
+        "waistCirc": 70,
+        "armCirc": 26,
+        "armLength": 54,
+        "torsoLength": 41,
+        "chestDepth": 21,
+        "bellyDepth": 19,
+        "headRatio": 0.137,
+        "hipCirc": 94,
+        "thighCirc": 54,
+        "inseam": 74,
+        "footLength": 236
       }
     }
   },
-
   "axes": [
     {
       "id": "shoulderFrame",
       "label": "어깨 골격",
       "default": "normal",
       "levels": [
-        { "id": "narrow", "label": "좁음", "delta": { "shoulderWidth": -3.0, "chestCirc": -2.0 } },
-        { "id": "normal", "label": "보통", "delta": {} },
-        { "id": "wide",   "label": "넓음", "delta": { "shoulderWidth": 3.0, "chestCirc": 2.0 } }
+        {
+          "id": "narrow",
+          "label": "좁음",
+          "delta": {
+            "shoulderWidth": -3,
+            "chestCirc": -2
+          }
+        },
+        {
+          "id": "normal",
+          "label": "보통",
+          "delta": {}
+        },
+        {
+          "id": "wide",
+          "label": "넓음",
+          "delta": {
+            "shoulderWidth": 3,
+            "chestCirc": 2
+          }
+        }
       ]
     },
     {
@@ -67,9 +162,31 @@
       "label": "몸통 두께",
       "default": "normal",
       "levels": [
-        { "id": "thin",   "label": "얇음",   "delta": { "chestCirc": -5.0, "waistCirc": -3.0, "chestDepth": -3.0, "bellyDepth": -2.0 } },
-        { "id": "normal", "label": "보통",   "delta": {} },
-        { "id": "thick",  "label": "두꺼움", "delta": { "chestCirc": 6.0, "waistCirc": 4.0, "chestDepth": 3.5, "bellyDepth": 2.0 } }
+        {
+          "id": "thin",
+          "label": "얇음",
+          "delta": {
+            "chestCirc": -5,
+            "waistCirc": -3,
+            "chestDepth": -3,
+            "bellyDepth": -2
+          }
+        },
+        {
+          "id": "normal",
+          "label": "보통",
+          "delta": {}
+        },
+        {
+          "id": "thick",
+          "label": "두꺼움",
+          "delta": {
+            "chestCirc": 6,
+            "waistCirc": 4,
+            "chestDepth": 3.5,
+            "bellyDepth": 2
+          }
+        }
       ]
     },
     {
@@ -77,9 +194,37 @@
       "label": "체지방",
       "default": "normal",
       "levels": [
-        { "id": "lean",   "label": "마름", "delta": { "chestCirc": -3.0, "waistCirc": -6.0, "armCirc": -2.0, "chestDepth": -0.5, "bellyDepth": -2.0 } },
-        { "id": "normal", "label": "보통", "delta": {} },
-        { "id": "chubby", "label": "통통", "delta": { "chestCirc": 6.0, "waistCirc": 10.0, "armCirc": 3.0, "chestDepth": 1.0, "bellyDepth": 4.5 } }
+        {
+          "id": "lean",
+          "label": "마름",
+          "delta": {
+            "chestCirc": -3,
+            "waistCirc": -6,
+            "armCirc": -2,
+            "chestDepth": -0.5,
+            "bellyDepth": -2,
+            "hipCirc": -4,
+            "thighCirc": -3
+          }
+        },
+        {
+          "id": "normal",
+          "label": "보통",
+          "delta": {}
+        },
+        {
+          "id": "chubby",
+          "label": "통통",
+          "delta": {
+            "chestCirc": 6,
+            "waistCirc": 10,
+            "armCirc": 3,
+            "chestDepth": 1,
+            "bellyDepth": 4.5,
+            "hipCirc": 7,
+            "thighCirc": 5
+          }
+        }
       ]
     },
     {
@@ -87,9 +232,34 @@
       "label": "근육량",
       "default": "normal",
       "levels": [
-        { "id": "low",      "label": "적음",   "delta": { "shoulderWidth": -1.0, "chestCirc": -2.0, "armCirc": -2.0, "chestDepth": -0.5 } },
-        { "id": "normal",   "label": "보통",   "delta": {} },
-        { "id": "muscular", "label": "근육질", "delta": { "shoulderWidth": 2.0, "chestCirc": 5.0, "armCirc": 4.0, "chestDepth": 1.5 } }
+        {
+          "id": "low",
+          "label": "적음",
+          "delta": {
+            "shoulderWidth": -1,
+            "chestCirc": -2,
+            "armCirc": -2,
+            "chestDepth": -0.5,
+            "thighCirc": -2
+          }
+        },
+        {
+          "id": "normal",
+          "label": "보통",
+          "delta": {}
+        },
+        {
+          "id": "muscular",
+          "label": "근육질",
+          "delta": {
+            "shoulderWidth": 2,
+            "chestCirc": 5,
+            "armCirc": 4,
+            "chestDepth": 1.5,
+            "hipCirc": 2,
+            "thighCirc": 3
+          }
+        }
       ]
     },
     {
@@ -97,9 +267,25 @@
       "label": "머리 크기",
       "default": "normal",
       "levels": [
-        { "id": "small",  "label": "작음", "delta": { "headRatio": -0.008 } },
-        { "id": "normal", "label": "보통", "delta": {} },
-        { "id": "large",  "label": "큼",   "delta": { "headRatio": 0.010 } }
+        {
+          "id": "small",
+          "label": "작음",
+          "delta": {
+            "headRatio": -0.008
+          }
+        },
+        {
+          "id": "normal",
+          "label": "보통",
+          "delta": {}
+        },
+        {
+          "id": "large",
+          "label": "큼",
+          "delta": {
+            "headRatio": 0.01
+          }
+        }
       ]
     },
     {
@@ -107,37 +293,125 @@
       "label": "상체 길이",
       "default": "normal",
       "levels": [
-        { "id": "short",  "label": "짧음", "delta": { "torsoLength": -3.0 } },
-        { "id": "normal", "label": "보통", "delta": {} },
-        { "id": "long",   "label": "김",   "delta": { "torsoLength": 3.0 } }
+        {
+          "id": "short",
+          "label": "짧음",
+          "delta": {
+            "torsoLength": -3,
+            "inseam": 2
+          }
+        },
+        {
+          "id": "normal",
+          "label": "보통",
+          "delta": {}
+        },
+        {
+          "id": "long",
+          "label": "김",
+          "delta": {
+            "torsoLength": 3,
+            "inseam": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "thigh",
+      "label": "허벅지",
+      "default": "normal",
+      "levels": [
+        {
+          "id": "thin",
+          "label": "얇음",
+          "delta": {
+            "thighCirc": -4,
+            "hipCirc": -2
+          }
+        },
+        {
+          "id": "normal",
+          "label": "보통",
+          "delta": {}
+        },
+        {
+          "id": "thick",
+          "label": "두꺼움",
+          "delta": {
+            "thighCirc": 5,
+            "hipCirc": 3
+          }
+        }
       ]
     }
   ],
-
   "rules": {
     "order": [
       "1. genders[gender].base 에서 시작",
       "2. 키 보정: scale = height / referenceHeight. kind별 지수(heightScaleExponent)를 적용해 base × scale^exponent",
-      "3. 선택한 각 축 단계의 delta를 모두 더함 (가산, 순서 무관)",
+      "3. 선택한 각 축 단계의 delta를 모두 더함 (가산, 순서 무관). 발볼(footWidth)은 숫자가 아닌 단계로 따로 추정",
       "4. clamp 범위로 자르고 rounding 자리수로 반올림",
       "5. 결과는 '기본 치수'이며 사용자가 각 값을 직접 수정할 수 있음 (수정값이 최종값)"
     ],
     "heightScaleExponent": {
-      "length": 1.0,
+      "length": 1,
       "circumference": 0.4,
       "depth": 0.4,
-      "ratio": 0.0
+      "ratio": 0
     },
     "clamp": {
-      "shoulderWidth": [30, 60],
-      "chestCirc": [65, 140],
-      "waistCirc": [50, 130],
-      "armCirc": [18, 48],
-      "armLength": [45, 72],
-      "torsoLength": [32, 58],
-      "chestDepth": [15, 38],
-      "bellyDepth": [13, 42],
-      "headRatio": [0.115, 0.160]
+      "shoulderWidth": [
+        30,
+        60
+      ],
+      "chestCirc": [
+        65,
+        140
+      ],
+      "waistCirc": [
+        50,
+        130
+      ],
+      "armCirc": [
+        18,
+        48
+      ],
+      "armLength": [
+        45,
+        72
+      ],
+      "torsoLength": [
+        32,
+        58
+      ],
+      "chestDepth": [
+        15,
+        38
+      ],
+      "bellyDepth": [
+        13,
+        42
+      ],
+      "headRatio": [
+        0.115,
+        0.16
+      ],
+      "hipCirc": [
+        70,
+        140
+      ],
+      "thighCirc": [
+        38,
+        85
+      ],
+      "inseam": [
+        55,
+        100
+      ],
+      "footLength": [
+        200,
+        320
+      ]
     },
     "rounding": {
       "shoulderWidth": 1,
@@ -148,10 +422,13 @@
       "torsoLength": 1,
       "chestDepth": 1,
       "bellyDepth": 1,
-      "headRatio": 3
+      "headRatio": 3,
+      "hipCirc": 1,
+      "thighCirc": 1,
+      "inseam": 1,
+      "footLength": 0
     }
   },
-
   "example": {
     "input": {
       "gender": "male",
@@ -161,18 +438,46 @@
       "bodyFat": "lean",
       "muscleMass": "muscular",
       "headSize": "small",
-      "torsoLength": "normal"
+      "torsoLength": "normal",
+      "thigh": "normal"
     },
     "output": {
       "shoulderWidth": 51.6,
       "chestCirc": 101.3,
       "waistCirc": 77.1,
       "armCirc": 32.4,
-      "armLength": 61.0,
+      "armLength": 61,
       "torsoLength": 48.6,
       "chestDepth": 24.3,
       "bellyDepth": 19.8,
-      "headRatio": 0.125
+      "headRatio": 0.125,
+      "hipCirc": 95.3,
+      "thighCirc": 55.8,
+      "inseam": 81.7,
+      "footLength": 271
+    }
+  },
+  "footWidth": {
+    "label": "발볼",
+    "levels": [
+      {
+        "id": "narrow",
+        "label": "좁음"
+      },
+      {
+        "id": "normal",
+        "label": "보통"
+      },
+      {
+        "id": "wide",
+        "label": "넓음"
+      }
+    ],
+    "default": "normal",
+    "byAxis": {
+      "bodyFat": {
+        "chubby": "wide"
+      }
     }
   }
 }

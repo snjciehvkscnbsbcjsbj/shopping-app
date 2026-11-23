@@ -515,7 +515,8 @@ export function deform(model, prm) {
 
   // 어깨·겨드랑이 이음매 다듬기: 팔을 내린 원본 자세에서 삼각근이 가슴에 눌려 접힌 피부가 어깨를 넓히거나
   // 팔을 벌리면 드러나므로, 이음매 근처만 Taubin 스무딩(부피를 덜 줄이는 라플라시안)
-  if (c.shoulder || prm.abduct) smoothJunction(model, P, 6 + Math.min(10, Math.round(Math.abs(c.shoulder || 0) * 2 + prm.abduct * 30)));
+  // 팔을 내리면 겨드랑이 쪽 피부가 몰리므로 내림 각도 벌림과 같이 스무딩 횟수에 반영
+  if (c.shoulder || prm.abduct) smoothJunction(model, P, 6 + Math.min(10, Math.round(Math.abs(c.shoulder || 0) * 2 + Math.abs(prm.abduct) * 30)));
 
   // ⑦ 키: 전체 비율 그대로 배율(발바닥 y≈0 기준)
   if (prm.height) {
@@ -533,7 +534,8 @@ export function deform(model, prm) {
  * 팔(손목 위)과 몸통 사이 간격 검사. 높이마다 필요한 간격은 겨드랑이 바로 아래(팔이 몸에 기대는 곳)에서 −2.5cm(겹침 허용),
  * 아래로 갈수록 need까지. @returns 필요한 추가 벌림 각(라디안, 0 이상)과 가장 좁은 곳
  */
-export function armGap(model, P, L, wristY = -Infinity, need = ARM_GAP) {
+export function armGap(model, P, L, wristY = -Infinity, need = ARM_GAP, { legacy = false } = {}) {
+  if (!legacy) return armGapBelowFold(model, P, L, need);
   let worst = { extra: 0, gap: Infinity, y: null };
   const y0 = Math.max(L.crotch - 0.03 * L.H, wristY + 2), y1 = L.armpit - 0.03 * L.H;
   for (let y = y1; y >= y0; y -= 1.5) {
@@ -555,6 +557,47 @@ export function armGap(model, P, L, wristY = -Infinity, need = ARM_GAP) {
   return worst;
 }
 
+/** 오른팔(손 포함) 가장 낮은 점 높이 = 손끝 */
+function armTipY(model, P) {
+  const T = model.armTris[1];
+  let minY = Infinity;
+  for (let t = 0; t < T.length; t++) minY = Math.min(minY, P[T[t] * 3 + 1]);
+  return minY;
+}
+
+/**
+ * 팔과 몸 사이 간격(겨드랑이 접힘 아래부터 손끝까지).
+ * MakeHuman 자세는 겨드랑이 바로 아래에서 위팔 안쪽 살이 몸통에 3~8cm 겹쳐 있음(살이 맞닿아 접힌 곳).
+ * 이 접힘은 어깨 관절을 돌려도 거의 그대로라 판정에서 빼고, 그 아래를 봄:
+ *  - 위팔(겨드랑이 −7%H ~ 팔꿈치): 겹치면 안 됨(0cm, 살짝 닿는 정도는 허용)
+ *  - 팔꿈치 아래·손: need(cm)만큼 떨어져야 함(손은 엉덩이·허벅지와)
+ * @returns 필요한 추가 벌림 각(라디안, 0 이상)과 가장 좁은 곳
+ */
+export function armGapBelowFold(model, P, L, need = ARM_GAP) {
+  let worst = { extra: 0, gap: Infinity, y: null };
+  const y1 = L.armpit - 0.07 * L.H;
+  const elbowY = L.armpit - 0.15 * L.H;
+  const tipY = armTipY(model, P);
+  const pivotY = L.armpit + 0.04 * L.H;
+  for (let y = y1; y >= tipY + 1; y -= 1.5) {
+    const ap = slicePoints(P, model.armTris[1], y);
+    if (ap.length < 6) continue;
+    let minX = Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let k = 0; k < ap.length; k += 2) { minX = Math.min(minX, ap[k]); z0 = Math.min(z0, ap[k + 1]); z1 = Math.max(z1, ap[k + 1]); }
+    const tp = slicePoints(P, model.torsoTris, y, (x, z) => x > 0 && z > z0 - 1 && z < z1 + 1);
+    let maxX = -Infinity;
+    for (let k = 0; k < tp.length; k += 2) maxX = Math.max(maxX, tp[k]);
+    if (maxX === -Infinity) continue;
+    const gap = minX - maxX;
+    const want = need * smoothstep(y1, elbowY, y);
+    const extra = (want - gap) / Math.max(5, pivotY - y);
+    if (extra > worst.extra) worst = { ...worst, extra, y };
+    // 판정 기준(want) 대비 가장 빠듯한 곳의 간격
+    if (gap - want < (worst.margin ?? Infinity)) Object.assign(worst, { gap, margin: gap - want, at: y });
+  }
+  return worst;
+}
+
 // ───────── 치수 맞춤 ─────────
 
 // 어깨너비·팔둘레는 morph로 대략만(나머지는 어깨 넓힘·팔 굵기 보정이 맞춤) → 가슴·허리 모양이 어깨 때문에 무리하게 바뀌지 않게
@@ -568,6 +611,11 @@ const Q_BOUNDS = [[-1.3, 1.3], [-1.3, 1.4], [-1.5, 1.5], [-1.5, 1.5]];
 export const ARM_SCALE = [0.94, 1.08];
 /** 팔 벌림 최대(약 10°): 그 이상은 A자 자세처럼 보임 */
 export const MAX_ABDUCT = 0.17;
+/**
+ * 팔 내림 각(도). MakeHuman 원본은 팔이 몸에서 꽤 벌어진 A자 자세라, 어깨 관절을 중심으로 이만큼 몸 쪽으로 내림.
+ * 몸이 두꺼워 팔과 몸통 사이 간격(ARM_GAP)이 모자라면 맞춤 단계에서 필요한 만큼만 덜 내림(겹침 방지).
+ */
+export const ARM_DOWN_DEG = 0;
 /** 팔과 몸통 사이 최소 간격(cm, 키 170 기준) */
 export const ARM_GAP = 2.2;
 
@@ -599,7 +647,8 @@ function solve(A, b) {
  * 치수 표(body) + 키 + 체형 축 → 마네킹 정점과 실제로 잰 치수.
  * @returns {{ positions, params, measured, target, residual, L, sp, arm, armR }}
  */
-export function fitMannequin(model, body, height, shape = {}) {
+export function fitMannequin(model, body, height, shape = {}, opts = {}) {
+  const armDown = ((opts.armDownDeg ?? ARM_DOWN_DEG) * Math.PI) / 180;
   const target = {
     chestCirc: body.chestCirc,
     waistCirc: body.waistCirc,
@@ -609,7 +658,8 @@ export function fitMannequin(model, body, height, shape = {}) {
     armCirc: body.armCirc,
   };
   const q0 = axisPrior(shape);
-  const prm = { ...DEFAULT_PARAMS, corr: { ...DEFAULT_PARAMS.corr }, q: [...q0], height };
+  // 팔은 처음부터 내린 자세로 맞춤(어깨 넓힘·팔 굵기가 내린 팔 기준으로 잡히게)
+  const prm = { ...DEFAULT_PARAMS, corr: { ...DEFAULT_PARAMS.corr }, q: [...q0], height, abduct: -armDown };
   const run = (p) => measureBody(model, deform(model, p));
 
   // 1) 세로 비율(상체 길이·머리·팔 길이) 먼저 대략
@@ -670,8 +720,10 @@ export function fitMannequin(model, body, height, shape = {}) {
     prm.torsoScale *= clamp(body.torsoLength / m.torsoLength, 0.9, 1.1);
     prm.headScale *= clamp(body.headRatio / m.headRatio, 0.9, 1.1);
     prm.armScale = clamp(prm.armScale * (body.armLength / m.armLength), ARM_SCALE[0], ARM_SCALE[1]);
-    const g = armGap(model, P, res.L, res.arm.wrist[1], need);
-    if (g.extra > 0.004) prm.abduct = clamp(prm.abduct + g.extra, 0, MAX_ABDUCT);
+    // TODO(팔 내리기): 새 판정(armGapBelowFold)은 여자 모델에서 아직 팔이 최대 벌림으로 남는 문제를 확인 중 → 기본은 예전 판정
+    const g = armGap(model, P, res.L, res.arm.wrist[1], need, { legacy: opts.legacyArmGap ?? true });
+    // 간격이 모자라면 그만큼 팔을 다시 올림(내린 각 → 원래 자세 → 최대 벌림 순)
+    if (g.extra > 0.004) prm.abduct = clamp(prm.abduct + g.extra, -armDown, MAX_ABDUCT);
   }
   P = deform(model, prm);
   res = measureBody(model, P);

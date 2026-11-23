@@ -2,7 +2,7 @@
 // 몸과 옷은 서로 다른 Worker 인스턴스에서 동시에 만들어짐(Mannequin3D의 useMeshWorker).
 import { readMannequinGlb } from '../lib/body3d/glb.js';
 import { prepareModel } from '../lib/body3d/mannequin.js';
-import { buildBodyMesh, buildGarmentMesh, transferables } from '../lib/body3d/buildMeshes.js';
+import { BUILDERS, transferables } from '../lib/body3d/buildMeshes.js';
 
 const models = new Map();
 function loadModel(gender) {
@@ -28,7 +28,9 @@ self.onmessage = async (event) => {
   try {
     const model = await loadModel(payload.shape?.gender);
     const t0 = performance.now();
-    const out = kind === 'body' ? buildBodyMesh(model, payload) : buildGarmentMesh(model, payload);
+    const build = BUILDERS[kind];
+    if (!build) throw new Error(`알 수 없는 메시 종류: ${kind}`);
+    const out = build(model, payload);
     const ms = performance.now() - t0;
     self.postMessage({ id, kind, ok: true, ms, mesh: out.mesh, meta: out.meta }, transferables(out.mesh));
   } catch (error) {

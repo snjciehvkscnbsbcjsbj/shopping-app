@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createAuth, memoryStorage, hashPassword, validateCredentials, DEMO_ACCOUNT, USERS_KEY, SESSION_KEY } from './auth.js';
 import { loadUserData, saveUserData, toggleLike, addToCart, setCartQty, removeFromCart, cartCount, cartTotal, DEMO_PROFILE } from './userData.js';
-import { fitBadge, fitBadges, fitBySize, searchProducts, filterProducts, sortProducts, WAIST_EASE } from './shopFit.js';
+import { fitBadge, fitBadges, fitBySize, searchProducts, filterProducts, sortProducts } from './shopFit.js';
 import { parseHash } from './router.js';
-import { computeMeasurements } from '../bodyMeasurements.js';
+import { resolveBody } from '../bodyMeasurements.js';
 import { mergeCatalogs } from '../catalog.js';
 
 const axes = JSON.parse(readFileSync(new URL('../../../data/bodyAxes.json', import.meta.url)));
 const local = JSON.parse(readFileSync(new URL('../../../data/products.json', import.meta.url)));
 const dataset = JSON.parse(readFileSync(new URL('../../../public/catalog.json', import.meta.url)));
 const ALL = mergeCatalogs(local, dataset).products;
-const demoBody = computeMeasurements(axes, DEMO_PROFILE.input);
+const demoBody = resolveBody(axes, DEMO_PROFILE.input, DEMO_PROFILE.overrides).body;
 
 describe('로그인·회원가입', () => {
   test('비밀번호는 salt + SHA-256 해시로만 저장, 평문 없음', async () => {
@@ -65,7 +65,7 @@ describe('로그인·회원가입', () => {
 describe('좋아요·장바구니', () => {
   test('저장·불러오기, 좋아요 토글', () => {
     const s = memoryStorage();
-    assert.deepEqual(loadUserData(s, 'a'), { profile: null, likes: [], cart: [] });
+    assert.deepEqual(loadUserData(s, 'a'), { profile: null, likes: [], cart: [], outfit: { top: null, bottom: null, shoes: null } });
     saveUserData(s, 'a', { profile: DEMO_PROFILE, likes: toggleLike([], 'p1'), cart: [] });
     const d = loadUserData(s, 'a');
     assert.deepEqual(d.likes, ['p1']);
@@ -105,7 +105,7 @@ describe('핏 배지·검색·정렬', () => {
     assert.equal(fitBadge(demoBody, huge).label, '여유');
   });
 
-  test('하의: 허리 기준, 신발은 배지 없음', () => {
+  test('하의: 허리·엉덩이·허벅지·총장·밑위로 배지, 신발도 발 길이로 배지', () => {
     const pants = {
       id: 'x',
       category: 'bottom',
@@ -113,18 +113,20 @@ describe('핏 배지·검색·정렬', () => {
     };
     const body = { ...demoBody, waistCirc: 82 };
     const r = fitBySize(body, pants);
-    assert.equal(r.recommended, '32'); // 허리 43×2=86, 여유 4 → 잘 맞음 중 이상값(+2)에 가장 가까운 것
+    assert.equal(r.recommended, '30'); // 허리 40.5×2=81: 여유 −1 → 경계 안, 엉덩이·허벅지는 실측이 없어 '정보 없음'
+    assert.equal(r.best.parts.find((p) => p.part === 'hip').status, 'unknown');
     assert.equal(fitBadge(body, pants).label, '잘 맞음');
     assert.equal(fitBadge({ ...body, waistCirc: 120 }, pants).label, '작음');
     assert.equal(fitBadge({ ...body, waistCirc: 50 }, pants).label, '여유');
-    assert.ok(WAIST_EASE.tight < 0 && WAIST_EASE.loose > 0);
-    assert.equal(fitBadge(demoBody, dataset.products.find((p) => p.category === 'shoes')), null);
+    const shoe = dataset.products.find((p) => p.category === 'shoes' && p.gender === 'male');
+    assert.ok(['잘 맞음', '작음', '큼'].includes(fitBadge(demoBody, shoe).label));
+    // 여성 신발(230~260)은 발 270mm에 작음
+    assert.equal(fitBadge(demoBody, dataset.products.find((p) => p.category === 'shoes' && p.gender === 'female')).label, '작음');
   });
 
   test('카탈로그 전체 배지: 상의·하의는 모두 배지, 세 종류가 다 나옴', () => {
     const badges = fitBadges(demoBody, ALL);
-    const withSizes = ALL.filter((p) => p.category !== 'shoes');
-    assert.ok(withSizes.every((p) => badges.has(p.id)), '상의·하의는 배지');
+    assert.ok(ALL.every((p) => badges.has(p.id)), '상의·하의·신발 모두 배지');
     const kinds = new Set([...badges.values()].map((b) => b.label));
     assert.deepEqual([...kinds].sort(), ['여유', '작음', '잘 맞음'].sort());
   });
@@ -149,7 +151,7 @@ describe('핏 배지·검색·정렬', () => {
     for (let i = 1; i < byPrice.length; i++) assert.ok((byPrice[i - 1].display?.price ?? Infinity) <= (byPrice[i].display?.price ?? Infinity));
     const byFit = sortProducts(ALL, 'fit', badges);
     assert.equal(badges.get(byFit[0].id).label, '잘 맞음');
-    assert.ok(!badges.has(byFit.at(-1).id), '배지 없는 상품(신발)은 뒤로');
+    assert.equal(badges.get(byFit.at(-1).id).label, '작음', '작은 상품은 뒤로');
     const rec = sortProducts(ALL, 'recommend', badges);
     assert.equal(rec[0].source, 'collected', '추천순은 실측 확인 상품 먼저');
     assert.equal(sortProducts(ALL, 'recommend', badges).length, ALL.length);

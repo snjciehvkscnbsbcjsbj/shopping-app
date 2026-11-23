@@ -4,6 +4,7 @@ import { OrbitControls, Environment, Lightformer, ContactShadows, Html } from '@
 import * as THREE from 'three';
 import { useMeshWorker } from './useMeshWorker.js';
 import { shade, isLight } from '../lib/colors.js';
+import { spreadCloseLabels } from '../lib/body3d/garmentPlan.js';
 
 const CM = 0.01; // 메시는 cm, 화면은 m
 const VIEWS = [
@@ -27,6 +28,25 @@ function toGeometry(mesh, color) {
   }
   g.computeBoundingSphere();
   return g;
+}
+
+/** 천 재질: 거친 면 + sheen(결 방향 반사광). 어두운 천은 sheen을 밝게 해야 주름·형태가 보임 */
+function makeClothMaterial(color = '#9ca1a8', { leather = false } = {}) {
+  const dark = !isLight(color) && new THREE.Color(color).getHSL({}).l < 0.25;
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    roughness: leather ? 0.45 : dark ? 0.78 : 0.9,
+    metalness: 0,
+    sheen: leather ? 0.3 : 1,
+    sheenRoughness: dark ? 0.45 : 0.7,
+    sheenColor: new THREE.Color(shade(color, dark ? 0.55 : 0.35)),
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    envMapIntensity: dark ? 1.0 : 0.55,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
 }
 
 /** 직전 체형 실루엣: 가장자리(빗각)일수록 진해지는 반투명 셰이더. 항상 위에 그려 몸 안쪽에 있어도 보임 */
@@ -127,6 +147,8 @@ export default function Mannequin3D({
   color,
   fit,
   showFitLabels = true,
+  bottom = null, // { garment: 하의 실측, fit: predictBottomFit 결과, color }
+  shoes = null, // { shoe: { mm, articleType }, fit: 사이즈 판정, color }
 }) {
   const [view, setView] = useState('front');
   const [targetAzimuth, setTargetAzimuth] = useState(null);
@@ -140,15 +162,38 @@ export default function Mannequin3D({
   const bodyPayload = useMemo(() => ({ body, height, shape: shapeObj }), [bodyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const bodyRes = useMeshWorker('body', bodyPayload, bodyKey);
 
-  const garmentKey = garment ? JSON.stringify([bodyKey, garment, structure, fit?.parts?.map((p) => [p.status, p.severity, p.tag]), referenceBody]) : 'none';
+  const partsKey = (f) => f?.parts?.map((p) => [p.status, p.severity, p.tag]) ?? null;
+  // 상의: 하의를 같이 입으면 하의 허리·엉덩이 위로 덮이게(under)
+  const under = bottom ? { garment: bottom.garment } : null;
+  const garmentKey = garment ? JSON.stringify([bodyKey, garment, structure, partsKey(fit), referenceBody, under]) : 'none';
   const garmentPayload = useMemo(
-    () => (garment ? { body, height, shape: shapeObj, garment, structure, fit: fit ? { parts: fit.parts } : null, referenceBody } : null),
+    () => (garment ? { body, height, shape: shapeObj, garment, structure, fit: fit ? { parts: fit.parts } : null, referenceBody, under } : null),
     [garmentKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const garmentRes = useMeshWorker('garment', garmentPayload, garmentKey);
 
+  // 하의·신발: 각자 Worker에서 따로 만들어 화면을 막지 않음
+  const bottomKey = bottom ? JSON.stringify([bodyKey, bottom.garment, partsKey(bottom.fit)]) : 'none';
+  const bottomPayload = useMemo(
+    () => (bottom ? { body, height, shape: shapeObj, garment: bottom.garment, fit: bottom.fit ? { parts: bottom.fit.parts } : null } : null),
+    [bottomKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const bottomRes = useMeshWorker('bottom', bottomPayload, bottomKey);
+  const shoesKey = shoes ? JSON.stringify([bodyKey, shoes.shoe, shoes.fit?.status, shoes.fit?.statusLabel]) : 'none';
+  const shoesPayload = useMemo(
+    () => (shoes ? { body, height, shape: shapeObj, shoe: shoes.shoe, fit: shoes.fit ? { status: shoes.fit.status, statusLabel: shoes.fit.statusLabel } : null } : null),
+    [shoesKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const shoesRes = useMeshWorker('shoes', shoesPayload, shoesKey);
+
   const bodyGeom = useMemo(() => (bodyRes.result ? toGeometry(bodyRes.result.mesh) : null), [bodyRes.result]);
   const garmentGeom = useMemo(() => (garmentRes.result ? toGeometry(garmentRes.result.mesh, color) : null), [garmentRes.result, color]);
+  const bottomGeom = useMemo(() => (bottom && bottomRes.result ? toGeometry(bottomRes.result.mesh, bottom.color) : null), [bottomRes.result, bottom?.color]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shoesGeom = useMemo(() => (shoes && shoesRes.result ? toGeometry(shoesRes.result.mesh, shoes.color) : null), [shoesRes.result, shoes?.color]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => bottomGeom?.dispose(), [bottomGeom]);
+  useEffect(() => () => shoesGeom?.dispose(), [shoesGeom]);
+  const bottomMat = useMemo(() => makeClothMaterial(bottom?.color), [bottom?.color]);
+  const shoesMat = useMemo(() => makeClothMaterial(shoes?.color, { leather: true }), [shoes?.color]);
 
   // 직전 체형: 몸 메시가 새로 바뀔 때 이전 것을 보관(그보다 오래된 것은 GPU 메모리에서 해제)
   const [prevGeom, setPrevGeom] = useState(null);
@@ -167,7 +212,7 @@ export default function Mannequin3D({
   useEffect(() => () => garmentGeom?.dispose(), [garmentGeom]);
 
   // 흰색·아이보리 같은 밝은 옷을 입히면 마네킹을 따뜻한 회베이지로 낮춰 옷 실루엣이 드러나게(2D와 같은 방식)
-  const lightCloth = !!garment && isLight(color ?? '#9ca1a8');
+  const lightCloth = (!!garment && isLight(color ?? '#9ca1a8')) || (!!bottom && isLight(bottom.color ?? '#9ca1a8'));
   const bodyMat = useMemo(
     () =>
       new THREE.MeshPhysicalMaterial({
@@ -180,32 +225,22 @@ export default function Mannequin3D({
       }),
     [lightCloth],
   );
-  // 천: 거친 면 + sheen(결 방향 반사광). 어두운 천은 sheen을 밝게 해야 주름·형태가 보임
-  const darkCloth = !isLight(color ?? '#9ca1a8') && new THREE.Color(color ?? '#9ca1a8').getHSL({}).l < 0.25;
-  const clothMat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: color ?? '#9ca1a8',
-        roughness: darkCloth ? 0.78 : 0.9,
-        metalness: 0,
-        sheen: 1,
-        sheenRoughness: darkCloth ? 0.45 : 0.7,
-        sheenColor: new THREE.Color(shade(color ?? '#9ca1a8', darkCloth ? 0.55 : 0.35)),
-        side: THREE.DoubleSide,
-        vertexColors: true,
-        envMapIntensity: darkCloth ? 1.0 : 0.55,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      }),
-    [color, darkCloth],
-  );
+  const clothMat = useMemo(() => makeClothMaterial(color ?? '#9ca1a8'), [color]);
   const ghostMat = useMemo(() => makeGhostMaterial(bg === 'dark' ? '#ff9a4d' : '#e8590c'), [bg]);
 
   const targetY = height * 0.52 * CM;
   const target = [0, targetY, 0];
-  const labels = showFitLabels && garment ? garmentRes.result?.meta?.labels ?? [] : [];
-  const busy = bodyRes.busy || garmentRes.busy;
+  // 상의·하의·신발 라벨을 합쳐 같은 쪽에서 가까운 것끼리 다시 벌림
+  const labels = useMemo(() => {
+    if (!showFitLabels) return [];
+    const all = [
+      ...(garment ? garmentRes.result?.meta?.labels ?? [] : []),
+      ...(bottom ? bottomRes.result?.meta?.labels ?? [] : []),
+      ...(shoes ? shoesRes.result?.meta?.labels ?? [] : []),
+    ].map(({ nudge, ...l }) => ({ ...l }));
+    return spreadCloseLabels(all);
+  }, [showFitLabels, garment, bottom, shoes, garmentRes.result, bottomRes.result, shoesRes.result]);
+  const busy = bodyRes.busy || garmentRes.busy || bottomRes.busy || shoesRes.busy;
   const lift = garment ? garmentRes.result?.meta?.frontLift : null;
 
   const goView = (v) => {
@@ -239,7 +274,9 @@ export default function Mannequin3D({
 
           <group scale={CM}>
             {bodyGeom && <mesh geometry={bodyGeom} material={bodyMat} />}
-            {garmentGeom && <mesh geometry={garmentGeom} material={clothMat} renderOrder={1} />}
+            {shoesGeom && <mesh geometry={shoesGeom} material={shoesMat} renderOrder={1} />}
+            {bottomGeom && <mesh geometry={bottomGeom} material={bottomMat} renderOrder={1} />}
+            {garmentGeom && <mesh geometry={garmentGeom} material={clothMat} renderOrder={2} />}
             {compare && prevGeom && <mesh geometry={prevGeom} material={ghostMat} renderOrder={10} />}
           </group>
           {labels.map((l) => (
@@ -297,10 +334,14 @@ export default function Mannequin3D({
           {showFitLabels && lift >= 1.5 && <span className="lift">앞 기장 들림 +{lift}cm</span>}
           {compare && <span className="ghost-note">{prevGeom ? '주황 윤곽 = 직전 체형' : '체형을 바꾸면 직전 체형이 겹쳐 보여요'}</span>}
           <span className="status">
-            {busy ? '모양 계산 중…' : bodyRes.result ? `생성 ${Math.round(Math.max(bodyRes.result.ms, garmentRes.result?.ms ?? 0))}ms` : ''}
+            {busy
+              ? '모양 계산 중…'
+              : bodyRes.result
+                ? `생성 ${Math.round(Math.max(bodyRes.result.ms, garmentRes.result?.ms ?? 0, bottomRes.result?.ms ?? 0, shoesRes.result?.ms ?? 0))}ms`
+                : ''}
           </span>
         </div>
-        {(bodyRes.error || garmentRes.error) && <p className="viewer-error">3D 모양을 만들지 못했어요. 2D 정면 보기로 확인해 주세요.</p>}
+        {(bodyRes.error || garmentRes.error || bottomRes.error || shoesRes.error) && <p className="viewer-error">3D 모양을 만들지 못했어요. 2D 정면 보기로 확인해 주세요.</p>}
       </div>
     </figure>
   );

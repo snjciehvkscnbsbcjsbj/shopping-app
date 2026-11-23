@@ -235,3 +235,241 @@ export function recommendSize(body, product) {
     r.parts.reduce((s, p) => s + (p.status === FIT.TIGHT ? 3 : p.status === FIT.LOOSE ? 1 : 0), 0);
   return pool.reduce((best, r) => (score(r) < score(best) ? r : best)).size;
 }
+
+// ───────── 하의 핏 예측 ─────────
+//  - waist:  옷 허리둘레(허리단면×2) − 몸 허리둘레
+//  - hip:    옷 엉덩이둘레(엉덩이단면×2) − 몸 엉덩이둘레
+//  - thigh:  옷 허벅지둘레(허벅지단면×2) − 몸 허벅지둘레
+//  - length: 옷 안쪽 길이(총장 − 밑위) − 권장 안쪽 길이(긴바지: 인심 − 4 = 복숭아뼈 아래 / 반바지: 무릎 / 7부: 종아리 아래)
+//  - rise:   옷 밑위 − 몸 밑위(인심 × 0.34로 추정)
+// 와이드(oversized)·세미오버는 엉덩이·허벅지 여유를 디자인으로 보고 '여유' 경계를 넓힘.
+// 긴바지가 길기만 하면 '기장 수선 추천'으로 표시하고 추천 사이즈 계산에서는 작게 감점.
+
+export const BOTTOM_PART_ORDER = ['waist', 'hip', 'thigh', 'length', 'rise'];
+export const BOTTOM_PART_LABEL = { waist: '허리', hip: '엉덩이', thigh: '허벅지', length: '총장', rise: '밑위' };
+export const BOTTOM_THRESHOLDS = {
+  waist: { tight: -1, loose: 6 },
+  hip: { tight: 0, loose: 12 },
+  thigh: { tight: 0, loose: 12 },
+  rise: { tight: -3, loose: 4 },
+};
+/** 핏 타입별 엉덩이·허벅지 '여유' 경계 추가(cm, 둘레) */
+export const BOTTOM_FIT_EXTRA = { slim: 0, regular: 0, 'semi-over': 4, oversized: 8 };
+/** 길이 기준: 긴바지 권장 안쪽 길이 = 인심 − 이 값(밑단이 복숭아뼈를 살짝 덮음) */
+export const FULL_LENGTH_OFFSET = 4;
+export const KNEE_RATIO = 0.364; // 가랑이 ~ 무릎 = 인심 × 이 값
+export const CROPPED_RATIO = 0.81; // 7부 권장 안쪽 길이 = 인심 × 이 값(종아리 아래)
+export const BODY_RISE_RATIO = 0.34; // 몸 밑위 ≈ 인심 × 이 값
+export const LENGTH_LONG_PENALTY = 0.3;
+/** 허리가 고무줄 밴드인 종류: 허리 끼임 경계를 8cm 낮춤 */
+export const ELASTIC_WAIST = new Set(['Track Pants']);
+const BOTTOM_SEVERITY = { waist: 6, hip: 10, thigh: 8, length: 8, rise: 5 };
+
+export function bottomLengthKind(articleType) {
+  if (articleType === 'Shorts') return 'shorts';
+  if (articleType === 'Capris') return 'cropped';
+  return 'full';
+}
+
+const BOTTOM_TAG = {
+  waist: { tight: '허리 끼임', fit: '허리 적당', loose: '허리 여유', unknown: '허리 정보 없음' },
+  hip: { tight: '엉덩이 끼임', fit: '엉덩이 적당', loose: '엉덩이 여유', unknown: '엉덩이 정보 없음' },
+  thigh: { tight: '허벅지 끼임', fit: '허벅지 적당', loose: '허벅지 여유', unknown: '허벅지 정보 없음' },
+  length: { tight: '기장 짧음', fit: '기장 적당', loose: '기장 수선 추천', unknown: '기장 정보 없음' },
+  rise: { tight: '밑위 짧음', fit: '밑위 적당', loose: '밑위 김', unknown: '밑위 정보 없음' },
+};
+const SHORTS_LENGTH_TAG = { tight: '기장 짧음', fit: '무릎 위 적당', loose: '무릎 덮음', unknown: '기장 정보 없음' };
+
+const BOTTOM_MESSAGES = {
+  waist: {
+    tight: (d) => `허리가 ${fmt(-d)}cm 작아 단추를 잠그기 빠듯해요.`,
+    fit: (d) => `허리 여유가 ${fmt(d)}cm로 편하게 맞아요.`,
+    loose: (d) => `허리가 ${fmt(d)}cm 커서 벨트가 필요해요.`,
+  },
+  hip: {
+    tight: (d) => (d < 0 ? `엉덩이가 ${fmt(-d)}cm 작아 꽉 껴요.` : `엉덩이 여유가 ${fmt(d)}cm뿐이라 몸에 붙어요.`),
+    fit: (d) => `엉덩이 여유가 ${fmt(d)}cm로 적당해요.`,
+    loose: (d) => `엉덩이 여유가 ${fmt(d)}cm로 넉넉해요.`,
+  },
+  thigh: {
+    tight: (d) => (d < 0 ? `허벅지가 ${fmt(-d)}cm 작아 앉을 때 당겨요.` : `허벅지 여유가 ${fmt(d)}cm뿐이라 딱 붙어요.`),
+    fit: (d) => `허벅지 여유가 ${fmt(d)}cm로 편해요.`,
+    loose: (d) => `허벅지 여유가 ${fmt(d)}cm로 통이 넓어요.`,
+  },
+  length: {
+    tight: (d) => `권장 길이보다 ${fmt(-d)}cm 짧아 발목이 드러나요.`,
+    fit: () => `밑단이 복숭아뼈 근처에 떨어지는 적당한 길이예요.`,
+    loose: (d) => `권장 길이보다 ${fmt(d)}cm 길어 밑단이 접혀요. 기장 수선을 추천해요.`,
+  },
+  shortsLength: {
+    tight: (d) => `무릎보다 ${fmt(-d)}cm 위에서 끝나는 짧은 기장이에요.`,
+    fit: (d) => `무릎 위 ${fmt(-d)}cm쯤에서 끝나는 적당한 기장이에요.`,
+    loose: (d) => (d >= 0 ? `무릎을 ${fmt(d)}cm 덮는 긴 기장이에요.` : `무릎 바로 위까지 내려오는 긴 기장이에요.`),
+  },
+  croppedLength: {
+    tight: (d) => `종아리 아래 기준보다 ${fmt(-d)}cm 짧아요.`,
+    fit: () => `종아리 아래에서 끝나는 7부 기장이에요.`,
+    loose: (d) => `7부 기준보다 ${fmt(d)}cm 길어 발목 근처까지 내려와요.`,
+  },
+  rise: {
+    tight: (d) => `밑위가 ${fmt(-d)}cm 짧아 골반에 걸쳐 입게 돼요.`,
+    fit: () => `밑위가 몸에 맞아요.`,
+    loose: (d) => `밑위가 ${fmt(d)}cm 길어 허리 위로 올라와요.`,
+  },
+};
+
+/** 하의 핏 예측에 꼭 필요한 항목: 허리단면·총장 (나머지는 없으면 '정보 없음') */
+export function hasBottomMeasurements(m) {
+  return Boolean(m) && isNum(m.waistHalf) && isNum(m.totalLength);
+}
+
+/**
+ * @param body    치수 { waistCirc, hipCirc, thighCirc, inseam }
+ * @param garment 하의 사이즈 실측 { waistHalf, hipHalf, thighHalf, rise, hemHalf, totalLength }
+ * @param options { articleType, fitType, stretch }
+ */
+export function predictBottomFit(body, garment, options = {}) {
+  const allowance = STRETCH_ALLOWANCE[options.stretch] ?? 0;
+  const extra = BOTTOM_FIT_EXTRA[options.fitType] ?? 0;
+  const kind = bottomLengthKind(options.articleType);
+  const inseam = body.inseam;
+  const bodyRise = isNum(inseam) ? inseam * BODY_RISE_RATIO : null;
+  const rise = isNum(garment.rise) ? garment.rise : null;
+  const gInseam = isNum(garment.totalLength) && rise != null ? garment.totalLength - rise : isNum(garment.totalLength) ? garment.totalLength - (bodyRise ?? 26) : null;
+
+  let lengthDiff = null;
+  let lengthT = { tight: -5, loose: 2 };
+  if (gInseam != null && isNum(inseam)) {
+    if (kind === 'shorts') {
+      lengthDiff = gInseam - inseam * KNEE_RATIO; // 음수 = 무릎 위
+      lengthT = { tight: -22, loose: -2 };
+    } else if (kind === 'cropped') {
+      lengthDiff = gInseam - inseam * CROPPED_RATIO;
+      lengthT = { tight: -6, loose: 6 };
+    } else {
+      lengthDiff = gInseam - (inseam - FULL_LENGTH_OFFSET);
+    }
+  }
+  const circ = (half, bodyCirc) => (isNum(half) && isNum(bodyCirc) ? half * 2 - bodyCirc : null);
+  const diffs = {
+    // 트레이닝 팬츠는 허리 밴드가 고무줄이라 작아도 늘어남
+    waist: [circ(garment.waistHalf, body.waistCirc), { ...BOTTOM_THRESHOLDS.waist, tight: BOTTOM_THRESHOLDS.waist.tight - allowance - (ELASTIC_WAIST.has(options.articleType) ? 8 : 0) }],
+    hip: [circ(garment.hipHalf, body.hipCirc), { tight: BOTTOM_THRESHOLDS.hip.tight - allowance, loose: BOTTOM_THRESHOLDS.hip.loose + extra }],
+    thigh: [circ(garment.thighHalf, body.thighCirc), { tight: BOTTOM_THRESHOLDS.thigh.tight - allowance, loose: BOTTOM_THRESHOLDS.thigh.loose + extra }],
+    length: [lengthDiff, lengthT],
+    rise: [rise != null && bodyRise != null ? rise - bodyRise : null, BOTTOM_THRESHOLDS.rise],
+  };
+
+  const parts = BOTTOM_PART_ORDER.map((part) => {
+    const [diff, t] = diffs[part];
+    const label = BOTTOM_PART_LABEL[part];
+    const tags = part === 'length' && kind === 'shorts' ? SHORTS_LENGTH_TAG : BOTTOM_TAG[part];
+    if (diff == null) {
+      return { part, label, status: FIT.UNKNOWN, statusLabel: FIT_LABEL.unknown, tag: tags.unknown, severity: 0, diff: null, message: `${label}: 실측표에 값이 없어 판정하지 않았어요.` };
+    }
+    const status = classify(diff, t);
+    const over = status === FIT.TIGHT ? t.tight - diff : status === FIT.LOOSE ? diff - t.loose : 0;
+    const msgs = part === 'length' && kind === 'shorts' ? BOTTOM_MESSAGES.shortsLength : part === 'length' && kind === 'cropped' ? BOTTOM_MESSAGES.croppedLength : BOTTOM_MESSAGES[part];
+    // 긴바지 기장이 길기만 한 것은 '수선'으로 표시(끼임/여유가 아님)
+    const statusLabel = part === 'length' && kind === 'full' && status === FIT.LOOSE ? '수선' : part === 'length' && status === FIT.TIGHT ? '짧음' : FIT_LABEL[status];
+    return {
+      part,
+      label,
+      status,
+      statusLabel,
+      tag: tags[status],
+      severity: status === FIT.FIT ? 0 : Math.min(1, Math.max(0.15, over / BOTTOM_SEVERITY[part])),
+      diff: Math.round(diff * 10) / 10,
+      message: `${label}: ${msgs[status](diff)}`,
+    };
+  });
+  // 기장이 길기만 한 것은 여유가 아니라 수선 안내로
+  const alter = parts.find((p) => p.part === 'length' && p.statusLabel === '수선');
+  const base = summarize(alter ? parts.filter((p) => p !== alter) : parts);
+  const summary = alter ? (base === '전체적으로 잘 맞아요.' ? '잘 맞아요. 기장 수선을 추천해요.' : `${base} 기장 수선도 추천해요.`) : base;
+  return { parts, lengthKind: kind, summary };
+}
+
+/** 하의 판정 점수(작을수록 잘 맞음). 기장이 길기만 하면 작게 감점 */
+export function bottomScore(parts) {
+  return parts.reduce((s, p) => {
+    if (p.status === FIT.TIGHT) return s + 3;
+    if (p.status === FIT.LOOSE) return s + (p.part === 'length' ? LENGTH_LONG_PENALTY : p.part === 'rise' ? 0.5 : 1);
+    return s;
+  }, 0);
+}
+
+export function predictAllBottomSizes(body, product) {
+  return (product.sizes ?? [])
+    .filter((s) => hasBottomMeasurements(s.measurements))
+    .map((s) => {
+      const r = predictBottomFit(body, s.measurements, { articleType: product.articleType, fitType: product.fitType, stretch: product.fabric?.stretch });
+      return { size: s.label, stock: s.stock, ...r, score: bottomScore(r.parts) };
+    });
+}
+
+export function recommendBottomSize(body, product) {
+  const results = predictAllBottomSizes(body, product);
+  if (!results.length) return null;
+  const available = results.filter((r) => r.stock?.status !== 'out_of_stock');
+  const pool = available.length ? available : results;
+  return pool.reduce((best, r) => (r.score < best.score ? r : best)).size;
+}
+
+// ───────── 신발 핏 예측 ─────────
+// 발 길이 + 여유(운동화 5~10mm, 구두·플랫·힐 3~7mm, 샌들 0~8mm)로 맞는 사이즈를 고름.
+// 발볼이 넓은데 상품이 '발볼 넓음'이 아니면 반 사이즈(5mm) 업을 권함.
+
+export const SHOE_ALLOWANCE = { sneakers: [5, 10], formal: [3, 7], sandal: [0, 8] };
+export const SHOE_KIND_LABEL = { sneakers: '운동화', formal: '구두', sandal: '샌들' };
+const SHOE_STATUS_LABEL = { tight: '작음', fit: '적당', loose: '큼' };
+
+export function shoeKind(articleType) {
+  if (['Formal Shoes', 'Flats', 'Heels'].includes(articleType)) return 'formal';
+  if (['Sandals', 'Sports Sandals'].includes(articleType)) return 'sandal';
+  return 'sneakers';
+}
+
+const shoeMm = (s) => (isNum(s.measurements?.lengthMm) ? s.measurements.lengthMm : Number.parseInt(s.label, 10));
+
+/**
+ * @returns { kind, allowance:[min,max], sizes:[{ size, mm, diff, status, statusLabel, message }], recommended, best, upSize, advice:[] } | null
+ */
+export function predictShoeFit(body, product) {
+  const foot = body?.footLength;
+  if (!isNum(foot) || product?.category !== 'shoes') return null;
+  const kind = shoeKind(product.articleType);
+  const [min, max] = SHOE_ALLOWANCE[kind];
+  const sizes = (product.sizes ?? [])
+    .map((s) => ({ s, mm: shoeMm(s) }))
+    .filter((x) => isNum(x.mm))
+    .map(({ s, mm }) => {
+      const diff = mm - foot;
+      const status = diff < min ? FIT.TIGHT : diff > max ? FIT.LOOSE : FIT.FIT;
+      const message =
+        status === FIT.FIT
+          ? `발 길이보다 ${diff}mm 여유로 ${SHOE_KIND_LABEL[kind]}에 알맞아요.`
+          : status === FIT.TIGHT
+            ? diff < 0
+              ? `발보다 ${-diff}mm 작아 신기 어려워요.`
+              : `여유가 ${diff}mm뿐이라 발끝이 닿아요.`
+            : `여유가 ${diff}mm로 커서 뒤꿈치가 헐거워요.`;
+      return { size: s.label, mm, stock: s.stock, diff, status, statusLabel: SHOE_STATUS_LABEL[status], message, score: status === FIT.FIT ? Math.abs(diff - (min + max) / 2) / 10 : 3 + Math.abs(diff - (min + max) / 2) / 10 };
+    })
+    .sort((a, b) => a.mm - b.mm);
+  if (!sizes.length) return null;
+  // 여유 범위 안에서 가장 작은 사이즈(발에 가장 맞음). 없으면 가장 가까운 사이즈
+  const fits = sizes.filter((x) => x.status === FIT.FIT);
+  const best = fits.length ? fits[0] : sizes.reduce((a, x) => (x.score < a.score ? x : a));
+  const advice = [];
+  let upSize = null;
+  if (body.footWidth === 'wide' && product.shoeWidth !== 'wide') {
+    upSize = sizes.find((x) => x.mm >= best.mm + 5)?.size ?? null;
+    advice.push(upSize ? `발볼이 넓어 반 사이즈 업(${upSize}) 권장` : '발볼이 넓어 반 사이즈 업이 좋지만 더 큰 사이즈가 없어요');
+  } else if (body.footWidth === 'wide' && product.shoeWidth === 'wide') {
+    advice.push('발볼 넓은 제품이라 원래 사이즈로 충분해요');
+  } else if (body.footWidth === 'narrow' && product.shoeWidth === 'wide') {
+    advice.push('발볼이 좁아 발볼 넓은 제품은 헐거울 수 있어요');
+  }
+  return { kind, allowance: [min, max], sizes, recommended: best.size, best, upSize, advice };
+}

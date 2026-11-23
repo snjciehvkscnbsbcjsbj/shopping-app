@@ -11,7 +11,52 @@ export const MEASUREMENT_KEYS = [
   'chestDepth',
   'bellyDepth',
   'headRatio',
+  'hipCirc',
+  'thighCirc',
+  'inseam',
+  'footLength',
 ];
+
+/** 하의·신발 핏 예측에 쓰는 치수(상의 치수 표와 따로 묶어 보여 줌) */
+export const LOWER_BODY_KEYS = ['hipCirc', 'thighCirc', 'inseam', 'footLength'];
+export const FOOT_WIDTHS = ['narrow', 'normal', 'wide'];
+
+/** 발볼 추정: 기본 단계, 체형 축에 따라 바뀜(예: 체지방 통통 → 넓음) */
+export function estimateFootWidth(axesData, input) {
+  const fw = axesData.footWidth;
+  if (!fw) return 'normal';
+  for (const [axisId, map] of Object.entries(fw.byAxis ?? {})) {
+    const v = map[input?.[axisId]];
+    if (v) return v;
+  }
+  return fw.default;
+}
+
+/**
+ * 최종 치수 = 추정값(computeMeasurements) + 사용자가 직접 넣은 값(overrides, 문자열).
+ * 숫자는 범위 안으로 자르고, 발볼(footWidth)은 단계 이름만 받음.
+ * @returns { body, source: { key: 'estimated' | 'manual' } }
+ */
+export function resolveBody(axesData, input, overrides = {}) {
+  const body = computeMeasurements(axesData, input);
+  body.footWidth = estimateFootWidth(axesData, input);
+  const source = Object.fromEntries(Object.keys(body).map((k) => [k, 'estimated']));
+  for (const [key, raw] of Object.entries(overrides ?? {})) {
+    if (key === 'footWidth') {
+      if (FOOT_WIDTHS.includes(raw)) {
+        body.footWidth = raw;
+        source.footWidth = 'manual';
+      }
+      continue;
+    }
+    if (!axesData.rules.clamp[key]) continue;
+    const n = Number(raw);
+    if (raw === '' || raw == null || !Number.isFinite(n)) continue;
+    body[key] = clampMeasurement(axesData, key, n);
+    source[key] = 'manual';
+  }
+  return { body, source };
+}
 
 /** 기본 선택값: 첫 번째 성별(또는 지정 성별)의 기본 키 + 모든 축 기본 단계 */
 export function defaultBodyInput(axesData, gender = Object.keys(axesData.genders)[0]) {

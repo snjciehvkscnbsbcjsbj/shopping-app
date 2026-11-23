@@ -45,6 +45,12 @@ export default function Header({ user, cartCount, query, onSearch }) {
             </svg>
             <span>사진검색</span>
           </button>
+          <a href="#/tryon" className="header-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 6.5a1.8 1.8 0 1 1 1.8-1.8c0 1-1.8 1.4-1.8 2.6l8.3 6.2a1.3 1.3 0 0 1-.8 2.4H4.5a1.3 1.3 0 0 1-.8-2.4z" />
+            </svg>
+            <span>입어보기</span>
+          </a>
           <a href="#/cart" className="header-link">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 7h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z" />

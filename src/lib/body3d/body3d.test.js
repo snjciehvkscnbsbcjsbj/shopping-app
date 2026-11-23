@@ -376,3 +376,95 @@ test('직접 측정 함수: 맞추지 않은 원본도 잴 수 있음', () => {
   assert.ok(m.m.chestCirc > 70 && m.m.chestCirc < 100);
   assert.ok(m.L.chest > m.L.waistGirth && m.L.waistGirth > m.L.crotch);
 });
+
+// ───────── 하의·신발 3D ─────────
+import { buildLowerPlan, buildBottomPlan, buildPelvisProfile, buildShoePlan } from './lowerPlan.js';
+import { buildBottomMesh, buildShoeMesh } from './buildMeshes.js';
+import { bottomSizes, topSizes } from '../datasetCatalog/convert.js';
+import { predictBottomFit, KNEE_RATIO, FULL_LENGTH_OFFSET } from '../fitPredict.js';
+
+const lowerFor = (gender = 'male', patch = {}) => {
+  const { body, fit, input } = make(gender, patch);
+  return { body, input, plan: buildMeshPlan(models[gender], fit), lower: buildLowerPlan(models[gender], fit) };
+};
+
+test('하의 3D: 슬림은 밑단이 좁고 와이드는 넓음, 둘 다 다리를 뚫지 않음', () => {
+  const { body, plan, lower } = lowerFor('male');
+  const slim = buildBottomPlan(plan, lower, body, bottomSizes('Jeans', 'male', 'slim')[1].measurements);
+  const wide = buildBottomPlan(plan, lower, body, bottomSizes('Trousers', 'male', 'oversized')[1].measurements);
+  assert.ok(wide.meta.hemRadius > slim.meta.hemRadius + 1.5, `${wide.meta.hemRadius} vs ${slim.meta.hemRadius}`);
+  assert.equal(wide.meta.wide, true);
+  assert.equal(slim.meta.wide, false);
+  // 다리 관 반지름은 늘 다리보다 큼(천 두께 이상)
+  for (const bp of [slim, wide]) {
+    for (const p of bp.legPrims) {
+      const y = p.a[1];
+      const leg = lower.legAt(Math.max(y, lower.ankleY + 1));
+      if (leg && y < plan.L.crotch - 2) assert.ok(p.ra >= leg.r + 0.4, `y ${y.toFixed(1)}: ${p.ra.toFixed(2)} < ${leg.r.toFixed(2)}`);
+    }
+  }
+});
+
+test('하의 3D: 긴바지 밑단은 복숭아뼈 근처, 반바지는 무릎 위', () => {
+  const { body, plan, lower } = lowerFor('male');
+  const g = bottomSizes('Jeans', 'male', 'regular')[1].measurements;
+  const full = buildBottomPlan(plan, lower, body, g);
+  const s = lower.inseam / body.inseam;
+  const ankleBone = lower.floor + 0.045 * plan.L.H;
+  assert.ok(full.hemY < ankleBone + 4 && full.hemY > lower.floor, `밑단 ${full.hemY}`);
+  const shorts = buildBottomPlan(plan, lower, body, bottomSizes('Shorts', 'male', 'regular')[1].measurements);
+  const kneeY = plan.L.crotch - body.inseam * KNEE_RATIO * s;
+  assert.ok(shorts.hemY > kneeY + 3, `반바지 밑단 ${shorts.hemY} / 무릎 ${kneeY}`);
+  // 너무 긴 바지는 바닥에 쌓임
+  const long = buildBottomPlan(plan, lower, body, { ...g, totalLength: g.totalLength + 15 });
+  assert.ok(long.meta.pooled > 0 && long.hemY >= lower.floor + 1);
+  // 판정(기장 수선 추천)과 그림이 같은 방향
+  assert.equal(predictBottomFit(body, { ...g, totalLength: g.totalLength + 15 }, { articleType: 'Jeans' }).parts.find((p) => p.part === 'length').statusLabel, '수선');
+  assert.ok(FULL_LENGTH_OFFSET > 0);
+});
+
+test('하의 3D 메시와 라벨', () => {
+  const { body, input } = make('male');
+  const g = bottomSizes('Jeans', 'male', 'slim')[1].measurements;
+  const fit = predictBottomFit(body, g, { articleType: 'Jeans', fitType: 'slim' });
+  const r = buildBottomMesh(models.male, { body, height: input.height, shape: input, garment: g, fit: { parts: fit.parts } });
+  assert.ok(r.mesh.indices.length / 3 > 5000);
+  assert.equal(r.mesh.shade.length, r.mesh.positions.length / 3);
+  assert.deepEqual(r.meta.labels.map((l) => l.part).sort(), ['bottom.hip', 'bottom.length', 'bottom.thigh', 'bottom.waist']);
+});
+
+test('상의 + 하의: 상의 밑단이 하의 위로 덮임(상의가 하의 안으로 들어가지 않음)', () => {
+  const { body, input } = make('male');
+  const top = { ...topSizes('Tshirts', 'male', 'regular')[1].measurements, sleeveWidth: 19 };
+  const jeans = bottomSizes('Jeans', 'male', 'regular')[1].measurements;
+  const r = buildGarmentMesh(models.male, { body, height: input.height, shape: input, garment: top, structure: 'soft', under: { garment: jeans } });
+  const { plan, lower } = lowerFor('male');
+  const pelvis = buildPelvisProfile(plan, lower, body, jeans);
+  let overlap = 0, inside = 0;
+  for (const sl of r.gp.slices) {
+    const u = pelvis.at(sl.y);
+    if (!u) continue;
+    overlap++;
+    for (let i = 0; i < u.length; i++) if (sl.rg[i] < u[i] + 0.1) inside++;
+  }
+  assert.ok(overlap > 3, '상의 밑단과 하의 허리가 겹치는 높이가 있음');
+  assert.equal(inside, 0);
+});
+
+test('신발 3D: 사이즈가 크면 앞코가 길고, 종류별 목 높이', () => {
+  const { body } = lowerFor('male');
+  const { lower } = lowerFor('male');
+  const fitSize = buildShoePlan(lower, body, { mm: body.footLength + 5, articleType: 'Casual Shoes' });
+  const big = buildShoePlan(lower, body, { mm: body.footLength + 25, articleType: 'Casual Shoes' });
+  assert.ok(big.meta.toeExtra > fitSize.meta.toeExtra + 1, `${big.meta.toeExtra} vs ${fitSize.meta.toeExtra}`);
+  const formal = buildShoePlan(lower, body, { mm: body.footLength + 5, articleType: 'Formal Shoes' });
+  assert.ok(formal.collarY < fitSize.collarY);
+  // 발을 감싸는지: 발 앞뒤 가운데에서 바닥 위 2cm 점은 신발 안(음수)
+  const midZ = (lower.foot.minZ + lower.foot.maxZ) / 2;
+  const midX = (lower.foot.minX + lower.foot.maxX) / 2;
+  assert.ok(fitSize.fn(midX, lower.floor + 2, midZ) < 0);
+  const { input } = make('male');
+  const r = buildShoeMesh(models.male, { body, height: input.height, shape: input, shoe: { mm: 270, articleType: 'Casual Shoes' }, fit: { status: 'fit', statusLabel: '적당' } });
+  assert.ok(r.mesh.indices.length > 0);
+  assert.equal(r.meta.labels[0].text, '신발 적당 · 270');
+});

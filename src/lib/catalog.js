@@ -1,5 +1,6 @@
 // 카탈로그 상품 공통 읽기 도우미. 상품 출처(sample/naver/collected)마다 필드 위치가 달라서 여기서 맞춤.
 import { isFitReadyTop } from './productImport/sizeTable.js';
+import { hasBottomMeasurements } from './fitPredict.js';
 
 export function productName(p) {
   return p?.display?.name ?? p?.naver?.title?.replace(/<[^>]+>/g, '') ?? p?.id ?? '';
@@ -58,6 +59,23 @@ export function mergeCatalogs(...catalogs) {
   }
   const rank = (p) => (isVerifiedProduct(p) ? 0 : isDatasetProduct(p) ? 2 : 1);
   return { products: products.map((p, i) => [p, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([p]) => p) };
+}
+
+/** 코디 슬롯: 상의(아우터 포함)·하의·신발 */
+export function slotOf(p) {
+  if (isTopLike(p)) return 'top';
+  if (p?.category === 'bottom') return 'bottom';
+  if (p?.category === 'shoes') return 'shoes';
+  return null;
+}
+
+/** 3D로 입어볼 수 있는지: 상의는 핏 예측 4항목, 하의는 허리·총장, 신발은 사이즈(mm) */
+export function canTryOnProduct(p) {
+  const slot = slotOf(p);
+  if (slot === 'top') return hasFitMeasurements(p);
+  if (slot === 'bottom') return (p.sizes ?? []).some((s) => hasBottomMeasurements(s.measurements));
+  if (slot === 'shoes') return (p.sizes ?? []).some((s) => Number.isFinite(s.measurements?.lengthMm ?? Number.parseInt(s.label, 10)));
+  return false;
 }
 
 /** 코디 추천용 목록: 하의·신발 */

@@ -1,4 +1,43 @@
-import { MEASUREMENT_KEYS } from '../lib/bodyMeasurements.js';
+import { MEASUREMENT_KEYS, LOWER_BODY_KEYS } from '../lib/bodyMeasurements.js';
+
+const UPPER_KEYS = MEASUREMENT_KEYS.filter((k) => !LOWER_BODY_KEYS.includes(k));
+
+/** 이 값이 체형 선택으로 추정한 값인지, 사용자가 직접 넣은 값인지 */
+function SourceTag({ edited }) {
+  return <span className={`source-tag ${edited ? 'manual' : 'estimated'}`}>{edited ? '직접 입력' : '추정'}</span>;
+}
+
+function MeasureRow({ k: key, axesData, computed, overrides, onOverrideChange }) {
+  const meta = axesData.measurements[key];
+  const isRatio = meta.unit === 'ratio';
+  const edited = overrides[key] !== undefined;
+  const [lo, hi] = axesData.rules.clamp[key];
+  const shown = edited ? Number(overrides[key]) || computed[key] : computed[key];
+  return (
+    <tr className={edited ? 'edited' : ''}>
+      <th title={meta.note ?? ''}>{meta.label}</th>
+      <td>
+        <input
+          type="number"
+          step={isRatio ? 0.001 : meta.unit === 'mm' ? 5 : 0.5}
+          min={lo}
+          max={hi}
+          value={edited ? overrides[key] : computed[key]}
+          onChange={(e) => onOverrideChange(key, e.target.value)}
+        />
+      </td>
+      <td className="unit">{isRatio ? `≈ ${(1 / shown).toFixed(1)}등신` : meta.unit}</td>
+      <td>
+        <SourceTag edited={edited} />
+        {edited && (
+          <button type="button" className="link" onClick={() => onOverrideChange(key, undefined)}>
+            추정값 {computed[key]}
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}
 
 /**
  * 체형 선택: 성별, 키, 6개 축 3단계 + 계산된 치수(직접 수정 가능).
@@ -66,40 +105,49 @@ export default function BodyForm({ axesData, input, onInputChange, computed, ove
 
       <fieldset>
         <legend>
-          치수 <small>(선택값으로 계산됨 · 직접 수정 가능)</small>
+          치수 <small>(선택값으로 추정 · 직접 입력하면 그 값을 우선)</small>
         </legend>
         <table className="measure-table">
           <tbody>
-            {MEASUREMENT_KEYS.map((key) => {
-              const meta = axesData.measurements[key];
-              const isRatio = meta.unit === 'ratio';
-              const edited = overrides[key] !== undefined;
-              const [lo, hi] = axesData.rules.clamp[key];
-              const shown = edited ? Number(overrides[key]) || computed[key] : computed[key];
-              return (
-                <tr key={key} className={edited ? 'edited' : ''}>
-                  <th>{meta.label}</th>
-                  <td>
-                    <input
-                      type="number"
-                      step={isRatio ? 0.001 : 0.5}
-                      min={lo}
-                      max={hi}
-                      value={edited ? overrides[key] : computed[key]}
-                      onChange={(e) => onOverrideChange(key, e.target.value)}
-                    />
-                  </td>
-                  <td className="unit">{isRatio ? `≈ ${(1 / shown).toFixed(1)}등신` : 'cm'}</td>
-                  <td>
-                    {edited && (
-                      <button type="button" className="link" onClick={() => onOverrideChange(key, undefined)}>
-                        계산값 {computed[key]}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+            {UPPER_KEYS.map((key) => (
+              <MeasureRow key={key} k={key} axesData={axesData} computed={computed} overrides={overrides} onOverrideChange={onOverrideChange} />
+            ))}
+          </tbody>
+        </table>
+      </fieldset>
+
+      <fieldset>
+        <legend>
+          하체·발 <small>(하의·신발 핏 예측에 씀)</small>
+        </legend>
+        <table className="measure-table">
+          <tbody>
+            {LOWER_BODY_KEYS.map((key) => (
+              <MeasureRow key={key} k={key} axesData={axesData} computed={computed} overrides={overrides} onOverrideChange={onOverrideChange} />
+            ))}
+            {axesData.footWidth && (
+              <tr className={overrides.footWidth !== undefined ? 'edited' : ''}>
+                <th>{axesData.footWidth.label}</th>
+                <td>
+                  <select value={overrides.footWidth ?? computed.footWidth} onChange={(e) => onOverrideChange('footWidth', e.target.value)}>
+                    {axesData.footWidth.levels.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="unit" />
+                <td>
+                  <SourceTag edited={overrides.footWidth !== undefined} />
+                  {overrides.footWidth !== undefined && (
+                    <button type="button" className="link" onClick={() => onOverrideChange('footWidth', undefined)}>
+                      추정값 {axesData.footWidth.levels.find((l) => l.id === computed.footWidth)?.label}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         {Object.keys(overrides).length > 0 && (

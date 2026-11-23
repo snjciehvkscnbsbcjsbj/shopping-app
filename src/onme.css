@@ -269,3 +269,45 @@ body:has(.onme) { background: #fff; }
   .cart-thumb { width: 64px; }
   .cart-price { grid-column: 2; text-align: left; }
 }
+
+.recommend .rec-note { margin-left: auto; font-size: 12px; color: var(--sub); }
+.advice { margin: 8px 0 0; padding: 10px 12px; border-radius: 4px; background: #eef4ff; color: #1e3a8a; font-size: 13px; font-weight: 600; }
+.fit-parts li.alter .part-status { color: #a15c00; }
+
+/* 코디 3D 입어보기: 슬롯 · 고르기 창 · 슬롯별 핏 */
+.tryon-top .note { margin-left: auto; }
+.slot-bar { list-style: none; margin: 8px 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 860px) { .slot-bar { grid-template-columns: 1fr; } }
+.slot-card { position: relative; display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px 10px 10px; border: 1px solid var(--hair); border-radius: 4px; min-height: 92px; }
+.slot-card.empty { display: flex; justify-content: center; border-style: dashed; }
+.slot-label { position: absolute; top: -9px; left: 10px; background: #fff; padding: 0 6px; font-size: 11.5px; font-weight: 800; color: var(--ink); }
+.slot-thumb { width: 54px; aspect-ratio: 3 / 4; position: relative; background: var(--soft); overflow: hidden; display: grid; place-items: center; }
+.slot-thumb img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.slot-info { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; }
+.slot-info b { font-size: 12px; }
+.slot-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-info small { color: var(--sub); display: flex; gap: 6px; align-items: center; }
+.slot-actions { display: grid; gap: 6px; font-size: 12.5px; }
+.slot-add { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; padding: 18px; }
+.picker-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.45); display: grid; place-items: center; padding: 24px; }
+.picker { width: min(560px, 100%); max-height: min(80vh, 720px); background: #fff; border-radius: 6px; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
+.picker-head { display: flex; justify-content: space-between; align-items: center; }
+.picker-head h2 { margin: 0; font-size: 17px; }
+.picker-search { height: 40px; border: 1px solid #d6d6d6; border-radius: 4px; padding: 0 12px; font: inherit; }
+.picker-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--hair); }
+.picker-list li { border-bottom: 1px solid var(--hair); }
+.picker-list li.empty { padding: 28px 0; }
+.picker-list button { width: 100%; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 4px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.picker-list button:hover { background: #fafafa; }
+.picker-thumb { width: 48px; aspect-ratio: 3 / 4; position: relative; background: var(--soft); overflow: hidden; display: grid; place-items: center; }
+.picker-thumb img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.picker-info { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
+.picker-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-info small { color: var(--sub); }
+.slot-fit { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--ink); }
+.slot-fit h3 { margin: 0 0 10px; font-size: 15px; color: var(--ink); display: flex; gap: 8px; align-items: baseline; }
+.slot-fit .slot-name { font-size: 12.5px; font-weight: 400; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-fit .sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.slot-fit .sizes button { display: grid; gap: 1px; min-width: 52px; }
+.fit-list li.alter { border-left-color: #f59e0b; }
+.fit-list li.alter .badge { color: #a15c00; }

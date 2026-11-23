@@ -1,8 +1,8 @@
 // 메인·상세 화면의 '내 체형 기준' 핏 배지, 검색, 정렬. 순수 함수.
-//  - 상의: 기존 핏 예측(fitPredict) — 추천 사이즈의 판정에 끼임이 있으면 작음, 여유만 있으면 여유, 아니면 잘 맞음
-//  - 하의: 허리단면×2 − 내 허리둘레 (체형 치수에 엉덩이·허벅지가 없어 허리만 봄)
-//  - 신발: 발 길이 정보가 없어 배지 없음
-import { predictAllSizes, FIT } from '../fitPredict.js';
+//  - 상의: 핏 예측(fitPredict) — 추천 사이즈의 판정에 끼임이 있으면 작음, 여유만 있으면 여유, 아니면 잘 맞음
+//  - 하의: 허리·엉덩이·허벅지·총장(인심 기준)·밑위. 기장이 길기만 한 건 '수선'이라 배지에서는 잘 맞음으로 봄
+//  - 신발: 발 길이 + 여유(운동화 5~10mm, 구두 3~7mm)
+import { predictAllSizes, predictAllBottomSizes, predictShoeFit, FIT } from '../fitPredict.js';
 import { hasFitMeasurements, productName, productBrand, productPrice, isVerifiedProduct, isTopLike } from '../catalog.js';
 
 export const BADGE = {
@@ -11,12 +11,10 @@ export const BADGE = {
   tight: { label: '작음', tone: 'tight' },
 };
 
-// 하의 허리 여유(cm, 둘레): 이 범위면 잘 맞음
-export const WAIST_EASE = { tight: -2, loose: 6, ideal: 2 };
-
 const statusOf = (parts) => {
   const tight = parts.filter((p) => p.status === FIT.TIGHT).length;
-  const loose = parts.filter((p) => p.status === FIT.LOOSE).length;
+  // 하의 기장 '수선'(길기만 함)은 배지에서는 여유로 치지 않음
+  const loose = parts.filter((p) => p.status === FIT.LOOSE && !(p.part === 'length' && p.statusLabel === '수선')).length;
   return { tight, loose, status: tight ? 'tight' : loose ? 'loose' : 'fit', score: tight * 3 + loose };
 };
 
@@ -31,30 +29,36 @@ export function topFitBySize(body, product) {
   return { sizes: results, recommended: best.size, best };
 }
 
-/** 하의 사이즈별 허리 판정 + 추천 사이즈 */
+/** 하의 사이즈별 판정(허리·엉덩이·허벅지·총장·밑위) + 추천 사이즈 */
 export function bottomFitBySize(body, product) {
   if (!body?.waistCirc || product?.category !== 'bottom') return null;
-  const sizes = (product.sizes ?? [])
-    .filter((s) => typeof s.measurements?.waistHalf === 'number')
-    .map((s) => {
-      const diff = Math.round((s.measurements.waistHalf * 2 - body.waistCirc) * 10) / 10;
-      const status = diff < WAIST_EASE.tight ? 'tight' : diff > WAIST_EASE.loose ? 'loose' : 'fit';
-      return { size: s.label, diff, status, score: status === 'fit' ? Math.abs(diff - WAIST_EASE.ideal) / 10 : 3 + Math.abs(diff - WAIST_EASE.ideal) / 10 };
-    });
-  if (!sizes.length) return null;
-  const best = sizes.reduce((a, r) => (r.score < a.score ? r : a));
-  return { sizes, recommended: best.size, best };
+  const results = predictAllBottomSizes(body, product).map((r) => ({ ...r, status: statusOf(r.parts).status }));
+  if (!results.length) return null;
+  const available = results.filter((r) => r.stock?.status !== 'out_of_stock');
+  const pool = available.length ? available : results;
+  const best = pool.reduce((a, r) => (r.score < a.score ? r : a));
+  return { sizes: results, recommended: best.size, best };
+}
+
+/** 신발 사이즈별 판정 + 추천 사이즈 + 발볼 안내 */
+export function shoeFitBySize(body, product) {
+  const r = predictShoeFit(body, product);
+  if (!r) return null;
+  return { ...r, best: { ...r.best, score: r.best.score } };
 }
 
 export function fitBySize(body, product) {
-  return isTopLike(product) ? topFitBySize(body, product) : bottomFitBySize(body, product);
+  if (isTopLike(product)) return topFitBySize(body, product);
+  if (product?.category === 'shoes') return shoeFitBySize(body, product);
+  return bottomFitBySize(body, product);
 }
 
 /** 상품 1개의 배지 { label, tone, size, score } 또는 null(배지 없음) */
 export function fitBadge(body, product) {
   const r = fitBySize(body, product);
   if (!r) return null;
-  return { ...BADGE[r.best.status], size: r.recommended, score: r.best.score, status: r.best.status };
+  const badge = product.category === 'shoes' && r.best.status === 'loose' ? { label: '큼', tone: 'loose' } : BADGE[r.best.status];
+  return { ...badge, size: r.recommended, score: r.best.score, status: r.best.status };
 }
 
 /** 상품 id → 배지. 목록 전체를 한 번에 */

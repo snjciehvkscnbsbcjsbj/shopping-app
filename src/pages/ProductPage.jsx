@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ProductImage, ProductLabels, PriceText, FitBadge, LikeButton } from '../components/ProductList.jsx';
-import { productName, productBrand, productLink, isTopLike, hasFitMeasurements, isDatasetProduct } from '../lib/catalog.js';
+import { productName, productBrand, productLink, isTopLike, isDatasetProduct, canTryOnProduct } from '../lib/catalog.js';
 import { fitBySize, BADGE } from '../lib/shop/shopFit.js';
 import { TOP_FIELDS, BOTTOM_FIELDS, FIELD_LABELS } from '../lib/productImport/sizeTable.js';
 import { SHOE_WIDTH } from '../lib/datasetCatalog/convert.js';
@@ -9,13 +9,14 @@ import { tryOnPath } from '../lib/shop/router.js';
 const CATEGORY_KO = { top: '상의', outer: '상의', bottom: '하의', shoes: '신발' };
 const GENDER_KO = { male: '남성', female: '여성', unisex: '공용' };
 
-function SizeFitDetail({ product, fitResult }) {
+/** 사이즈 1개의 판정: 상의·하의는 부위별, 신발은 발 길이 여유 */
+export function SizeFitDetail({ fitResult }) {
   if (!fitResult) return null;
-  if (isTopLike(product)) {
+  if (fitResult.parts) {
     return (
       <ul className="fit-parts">
         {fitResult.parts.map((p) => (
-          <li key={p.part} className={p.status}>
+          <li key={p.part} className={`${p.status}${p.statusLabel === '수선' ? ' alter' : ''}`}>
             <span className="part-status">{p.statusLabel}</span>
             <span>{p.message.replace(/^[^:]+:\s*/, '')}</span>
             <b className="part-name">{p.label}</b>
@@ -24,19 +25,12 @@ function SizeFitDetail({ product, fitResult }) {
       </ul>
     );
   }
-  const d = fitResult.diff;
-  const text =
-    fitResult.status === 'fit'
-      ? `허리 여유 ${d >= 0 ? '+' : ''}${d}cm로 편하게 맞아요.`
-      : fitResult.status === 'tight'
-        ? `허리가 ${Math.abs(d)}cm 작아 끼어요.`
-        : `허리가 ${d}cm 커서 벨트가 필요해요.`;
   return (
     <ul className="fit-parts">
       <li className={fitResult.status}>
-        <span className="part-status">{BADGE[fitResult.status].label}</span>
-        <span>{text}</span>
-        <b className="part-name">허리</b>
+        <span className="part-status">{fitResult.statusLabel}</span>
+        <span>{fitResult.message}</span>
+        <b className="part-name">길이</b>
       </li>
     </ul>
   );
@@ -103,7 +97,7 @@ export default function ProductPage({ product, loading, body, profileGender, lik
 
   const name = productName(product);
   const sizeFit = fit?.sizes.find((s) => s.size === size);
-  const canTryOn = isTopLike(product) && hasFitMeasurements(product);
+  const canTryOn = canTryOnProduct(product);
   const genderMismatch = ['male', 'female'].includes(product.gender) && product.gender !== profileGender;
   const link = productLink(product);
 
@@ -135,15 +129,23 @@ export default function ProductPage({ product, loading, body, profileGender, lik
             <PriceText product={product} />
           </p>
 
-          {fit ? (
+          {fit && (
             <div className="recommend">
               <span>내 체형 추천 사이즈</span>
               <strong>{fit.recommended}</strong>
-              <FitBadge badge={BADGE[fit.best.status]} />
+              <FitBadge badge={product.category === 'shoes' && fit.best.status === 'loose' ? { label: '큼', tone: 'loose' } : BADGE[fit.best.status]} />
+              {fit.allowance && (
+                <small className="rec-note">
+                  발 길이 {body.footLength}mm + 여유 {fit.allowance[0]}~{fit.allowance[1]}mm
+                </small>
+              )}
             </div>
-          ) : (
-            product.category === 'shoes' && <p className="note">신발은 발 길이 정보가 없어 핏 예측을 하지 않아요. 평소 사이즈(mm)를 골라 주세요.</p>
           )}
+          {fit?.advice?.map((a) => (
+            <p key={a} className="advice">
+              {a}
+            </p>
+          ))}
           {genderMismatch && (
             <p className="gender-note">
               {GENDER_KO[product.gender]} 상품이에요. 지금 체형은 {GENDER_KO[profileGender]}이라 핏이 다르게 보일 수 있어요.
@@ -166,7 +168,7 @@ export default function ProductPage({ product, loading, body, profileGender, lik
                     onClick={() => setSize(s.label)}
                   >
                     <span>{s.label}</span>
-                    {r && <small>{BADGE[r.status].label}</small>}
+                    {r && <small>{r.parts ? BADGE[r.status].label : r.statusLabel}</small>}
                     {!r && product.category === 'shoes' && s.measurements?.width && <small>발볼 {SHOE_WIDTH[s.measurements.width]}</small>}
                     {fit?.recommended === s.label && <em>추천</em>}
                   </button>
@@ -181,7 +183,7 @@ export default function ProductPage({ product, loading, body, profileGender, lik
                 {size} 사이즈 핏 예측
                 {sizeFit.summary && <small> — {sizeFit.summary}</small>}
               </h3>
-              <SizeFitDetail product={product} fitResult={sizeFit} />
+              <SizeFitDetail fitResult={sizeFit} />
             </div>
           )}
 

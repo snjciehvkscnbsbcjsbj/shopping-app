@@ -6,7 +6,7 @@ const ROUTES = [
   ['signup', /^\/signup$/],
   ['shop', /^\/?$/],
   ['product', /^\/product\/([^/]+)$/],
-  ['tryon', /^\/tryon\/([^/]+)$/],
+  ['tryon', /^\/tryon(?:\/([^/]+))?$/],
   ['cart', /^\/cart$/],
   ['my', /^\/my(?:\/([a-z]+))?$/],
 ];
