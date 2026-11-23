@@ -9,7 +9,8 @@ import { readMannequinGlb } from './glb.js';
 import { prepareModel, fitMannequin, measureBody, axisPrior, morphWeights, TARGETS, deform, DEFAULT_PARAMS } from './mannequin.js';
 import { section } from './meshSection.js';
 import { buildMeshPlan } from './meshPlan.js';
-import { buildGarmentPlan, FRONT_LIFT_LABEL_MIN } from './garmentPlan.js';
+import { buildGarmentPlan, FRONT_LIFT_LABEL_MIN, LABEL_MIN_GAP, spreadCloseLabels } from './garmentPlan.js';
+import { garmentForDrawing } from '../fitPredict.js';
 import { buildBodyMesh, buildGarmentMesh, cachedFit } from './buildMeshes.js';
 import { evalPrim } from './sdf.js';
 
@@ -236,6 +237,43 @@ test('앞 기장 들림: 얇음·보통은 없음, 흉통이 두꺼우면 들리
   const labels = (patch) => garmentPlanFor('male', patch, REGULAR_L).meta.labels.map((l) => l.part);
   assert.ok(labels({ torsoDepth: 'thick' }).includes('frontLift'));
   assert.ok(!labels({}).includes('frontLift'));
+});
+
+test('가까운 같은 쪽 라벨은 글자 상자를 위아래로 벌림', () => {
+  const ls = spreadCloseLabels([
+    { part: 'sleeveLength', side: 1, position: [30, 118, 0] },
+    { part: 'sleeveWidth', side: 1, position: [28, 121, 0] },
+    { part: 'shoulder', side: 1, position: [22, 140, 0] },
+    { part: 'chest', side: -1, position: [-20, 120, 0] },
+  ]);
+  const by = Object.fromEntries(ls.map((l) => [l.part, l.nudge]));
+  assert.deepEqual(by, { sleeveWidth: -1, sleeveLength: 1, shoulder: undefined, chest: undefined });
+});
+
+test('반팔·소매통 없는 실측: 어깨·소매통·소매길이 라벨 기준점이 세로로 충분히 떨어짐', () => {
+  // 공개 데이터셋 반팔처럼 소매통이 없는 실측 → 판정은 '정보 없음', 3D는 추정 소매통
+  const raw = { shoulderWidth: 46, chestHalf: 53, totalLength: 70, sleeveLength: 21 };
+  for (const gender of ['male', 'female']) {
+    for (const fitType of ['slim', 'regular', 'oversized']) {
+      const { body, fit } = make(gender, {});
+      const gp = buildGarmentPlan(buildMeshPlan(models[gender], fit), body, garmentForDrawing(raw, fitType), { fit: predictFit(body, raw) });
+      const ls = gp.meta.labels;
+      const where = `${gender} ${fitType} ${JSON.stringify(ls.map((l) => [l.part, l.position[1], l.nudge ?? 0]))}`;
+      assert.equal(ls.find((l) => l.part === 'sleeveWidth').status, 'unknown');
+      // 기본 화면 배율(약 4px/cm)에서 같은 쪽 글자 상자(높이 약 24px) 중심이 24px 이상 떨어짐
+      const PX_PER_CM = 4;
+      const BOX = 24;
+      for (const side of [1, -1]) {
+        const centers = ls
+          .filter((l) => l.side === side)
+          .map((l) => -l.position[1] * PX_PER_CM + (l.nudge ?? 0) * 13)
+          .sort((a, b) => a - b);
+        for (let i = 1; i < centers.length; i++) assert.ok(centers[i] - centers[i - 1] >= BOX, where);
+      }
+      // 기준점이 이미 멀면(남성 기본 체형) 글자 상자를 옮기지 않음
+      if (gender === 'male') assert.ok(ls.filter((l) => l.side === 1).every((l) => !l.nudge), where);
+    }
+  }
 });
 
 test('여유 있는 옷은 가슴에서 몸과 떨어지고, 가슴 아래는 천이 수직으로 떨어져 배 앞에 공간', () => {

@@ -6,6 +6,7 @@
     {
       "id": "sample-top-001",
       "source": "sample",
+      "image": "/samples/sample-top-001.jpg",
       "naver": {
         "title": "<b>베이직</b> 오버핏 코튼 반팔 티셔츠 (샘플)",
         "link": "https://example.com/products/sample-top-001",
@@ -111,6 +112,7 @@
     {
       "id": "sample-top-002",
       "source": "sample",
+      "image": "/samples/sample-top-002.jpg",
       "naver": {
         "title": "<b>레귤러핏</b> 코튼 반팔 티셔츠 네이비 (샘플)",
         "link": "https://example.com/products/sample-top-002",
@@ -216,6 +218,7 @@
     {
       "id": "sample-top-003",
       "source": "sample",
+      "image": "/samples/sample-top-003.jpg",
       "naver": {
         "title": "<b>오버핏</b> 헤비코튼 반팔 티셔츠 블랙 (샘플)",
         "link": "https://example.com/products/sample-top-003",
@@ -321,6 +324,7 @@
     {
       "id": "sample-top-004",
       "source": "sample",
+      "image": "/samples/sample-top-004.jpg",
       "naver": {
         "title": "<b>슬림핏</b> 스판 긴팔 티셔츠 베이지 (샘플)",
         "link": "https://example.com/products/sample-top-004",
@@ -426,6 +430,7 @@
     {
       "id": "sample-top-005",
       "source": "sample",
+      "image": "/samples/sample-top-005.jpg",
       "naver": {
         "title": "<b>숄더패드</b> 반팔 티셔츠 블랙 (샘플)",
         "link": "https://example.com/products/sample-top-005",
@@ -526,84 +531,6 @@
         "verified": false
       },
       "stockCheckedAt": "2026-11-22T00:00:00+09:00",
-      "tryon": {}
-    },
-    {
-      "id": "sample-bottom-001",
-      "source": "sample",
-      "naver": {
-        "title": "와이드 <b>코튼 치노</b> 팬츠 (샘플)",
-        "link": "https://example.com/products/sample-bottom-001",
-        "image": "https://example.com/images/sample-bottom-001.jpg",
-        "lprice": "45000",
-        "hprice": "",
-        "mallName": "샘플스토어",
-        "productId": "00000000002",
-        "productType": "1",
-        "brand": "SAMPLE",
-        "maker": "SAMPLE",
-        "category1": "패션의류",
-        "category2": "남성의류",
-        "category3": "바지",
-        "category4": "면바지"
-      },
-      "display": {
-        "name": "와이드 코튼 치노 팬츠 (샘플)",
-        "brand": "SAMPLE",
-        "price": 45000
-      },
-      "category": "bottom",
-      "subCategory": "치노",
-      "gender": "unisex",
-      "color": "베이지",
-      "fitType": "regular",
-      "fabric": {
-        "composition": "면 98%, 폴리우레탄 2%",
-        "stretch": "medium"
-      },
-      "styleTags": [
-        "캐주얼",
-        "미니멀",
-        "꾸안꾸"
-      ],
-      "sizes": [
-        {
-          "label": "30",
-          "measurements": {
-            "waistHalf": 40,
-            "hipHalf": 52,
-            "thighHalf": 33,
-            "rise": 30,
-            "hemHalf": 23,
-            "totalLength": 102
-          },
-          "stock": {
-            "status": "in_stock",
-            "quantity": 8
-          }
-        },
-        {
-          "label": "32",
-          "measurements": {
-            "waistHalf": 42,
-            "hipHalf": 54,
-            "thighHalf": 34,
-            "rise": 31,
-            "hemHalf": 24,
-            "totalLength": 103
-          },
-          "stock": {
-            "status": "unknown",
-            "quantity": null
-          }
-        }
-      ],
-      "sizeChart": {
-        "source": "manual",
-        "imageUrl": "",
-        "verified": false
-      },
-      "stockCheckedAt": "2026-11-21T00:00:00+09:00",
       "tryon": {}
     },
     {

@@ -106,7 +106,8 @@ function FitTag({ label }) {
     <Html position={p} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
       <div className={`tag3d ${label.status} side${side}${behind ? ' behind' : ''}`}>
         <i className="dot" />
-        <span>{label.text}</span>
+        {/* nudge: 가까운 라벨끼리 겹치지 않게 글자 상자만 위(−1)/아래(+1)로 13px 이동(상자 끝은 연결선에 닿음) */}
+        <span style={label.nudge && side !== 0 ? { transform: `translateY(calc(-50% + ${label.nudge * 13}px))` } : undefined}>{label.text}</span>
       </div>
     </Html>
   );

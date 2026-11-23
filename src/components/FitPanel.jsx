@@ -1,10 +1,52 @@
-import { productName, productLink, hasFitMeasurements } from '../lib/catalog.js';
+import { productName, productLink, productBrand, productImage, hasFitMeasurements, isVerifiedProduct, isDatasetProduct } from '../lib/catalog.js';
+import { ProductLabels, PriceText } from './ProductList.jsx';
+
+const GENDER_KO = { male: '남성', female: '여성' };
+/** 상의 드롭다운 묶음: 실측 확인 상품 → 샘플 → 데이터셋(남성/여성) */
+function groupTops(tops) {
+  const groups = [
+    ['실측 확인 상품', tops.filter(isVerifiedProduct)],
+    ['샘플', tops.filter((p) => !isVerifiedProduct(p) && !isDatasetProduct(p))],
+    ...['male', 'female'].map((g) => [`${GENDER_KO[g]} · 표준 실측(추정)`, tops.filter((p) => isDatasetProduct(p) && p.gender === g)]),
+  ];
+  return groups.filter(([, list]) => list.length);
+}
 
 const STOCK_LABEL = { in_stock: '재고 있음', low: '품절 임박', out_of_stock: '품절', unknown: '재고 확인 필요' };
 
 /** 상의 선택 + 사이즈 선택 + 부위별 핏 예측 문장 */
+/** 상품 성별 ≠ 내 체형 성별: 안내 + 그 성별 마네킹으로 보기(프로필은 그대로) */
+function GenderHint({ hint }) {
+  if (!hint) return null;
+  const g = GENDER_KO[hint.productGender];
+  if (hint.previewing) {
+    return (
+      <div className="gender-hint on">
+        <p>
+          {g} 표준 체형(키 {hint.previewHeight}cm, 체형 축은 내 선택 그대로)으로 보는 중입니다. 체형 프로필은 바뀌지 않았어요.
+        </p>
+        <button type="button" onClick={hint.onReset}>
+          내 체형으로 돌아가기
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="gender-hint">
+      <p>
+        {g} 상품이에요. 지금 체형은 {GENDER_KO[hint.productGender === 'female' ? 'male' : 'female']}이라 핏이 실제와 다르게 보일 수 있어요.
+      </p>
+      <button type="button" onClick={hint.onPreview}>
+        {g} 마네킹으로 보기
+      </button>
+    </div>
+  );
+}
+
 export default function FitPanel({
   tops,
+  loading,
+  genderHint,
   product,
   onProductChange,
   sizeLabel,
@@ -21,17 +63,36 @@ export default function FitPanel({
       <label className="field">
         상의
         <select value={product?.id ?? ''} onChange={(e) => onProductChange(e.target.value)}>
-          {tops.map((p) => (
-            <option key={p.id} value={p.id} disabled={!hasFitMeasurements(p)}>
-              {productName(p)}
-              {hasFitMeasurements(p) ? '' : ' — 실측 정보 없음'}
-            </option>
+          {groupTops(tops).map(([label, list]) => (
+            <optgroup key={label} label={label}>
+              {list.map((p) => (
+                <option key={p.id} value={p.id} disabled={!hasFitMeasurements(p)}>
+                  {productBrand(p) ? `${productBrand(p)} · ` : ''}
+                  {productName(p)}
+                  {hasFitMeasurements(p) ? '' : ' — 실측 정보 없음'}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
+        {loading && <small className="note">공개 데이터셋 상품을 불러오는 중…</small>}
       </label>
 
       {product && (
         <>
+          <div className="picked">
+            {productImage(product) && <img src={productImage(product)} alt="" />}
+            <div>
+              <div className="labels">
+                <ProductLabels product={product} showMeasure={false} />
+              </div>
+              <strong>{productName(product)}</strong>
+              <span className="brand">{productBrand(product)}</span>
+              <PriceText product={product} />
+            </div>
+          </div>
+          <GenderHint hint={genderHint} />
+
           <div className="sizes" role="radiogroup" aria-label="사이즈">
             {product.sizes.map((s) => (
               <button
@@ -60,6 +121,7 @@ export default function FitPanel({
             <p className="garment-spec">
               실측 — 어깨 {size.measurements.shoulderWidth} · 가슴단면 {size.measurements.chestHalf} · 총장{' '}
               {size.measurements.totalLength} · 소매 {size.measurements.sleeveLength} · 소매통 {size.measurements.sleeveWidth ?? '정보 없음'} (cm)
+              {product.measureLabel && <span className="chip estimate">{product.measureLabel}</span>}
             </p>
           )}
 
@@ -79,13 +141,17 @@ export default function FitPanel({
             </>
           )}
 
-          <p className="note">
-            재고는 {product.stockCheckedAt?.slice(0, 10) ?? '-'} 기준입니다. 최신 재고는{' '}
-            <a href={productLink(product)} target="_blank" rel="noreferrer">
-              구매 링크
-            </a>
-            에서 확인하세요.
-          </p>
+          {productLink(product) ? (
+            <p className="note">
+              재고는 {product.stockCheckedAt?.slice(0, 10) ?? '-'} 기준입니다. 최신 재고는{' '}
+              <a href={productLink(product)} target="_blank" rel="noreferrer">
+                구매 링크
+              </a>
+              에서 확인하세요.
+            </p>
+          ) : (
+            <p className="note">공개 데이터셋 예시 상품이라 구매 링크·재고 정보가 없습니다. 가격은 예시, 실측은 표준 사이즈표 추정값입니다.</p>
+          )}
         </>
       )}
     </div>

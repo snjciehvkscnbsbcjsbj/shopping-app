@@ -407,7 +407,8 @@ function buildLabels({ plan, status, seam, slices, P, tEnd, tPit, sleeveR, front
   const th2 = (iSide / (NA - 1)) * Math.PI;
   push('length', [-Math.sin(th2) * hs.rg[iSide], backHemY + frontLift * 0.3 + 0.8, hs.zc + Math.cos(th2) * hs.rg[iSide]], -1);
   const pe = P(tEnd);
-  push('sleeveLength', [pe[0] + sleeveR * 0.8, pe[1], pe[2] + sleeveR * 0.3], 1);
+  // 소매길이: 소매 끝의 아래 가장자리. 반팔은 소매 끝이 겨드랑이(소매통 라벨) 바로 아래라 중심선에 두면 라벨이 겹침
+  push('sleeveLength', [pe[0] + sleeveR * 0.8, pe[1] - sleeveR * 0.6, pe[2] + sleeveR * 0.3], 1);
   const pp = P(Math.min(tPit + 2, tEnd - 1));
   push('sleeveWidth', [pp[0] + sleeveR, pp[1], pp[2] + sleeveR * 0.2], 1);
   if (frontLift >= FRONT_LIFT_LABEL_MIN) {
@@ -420,7 +421,28 @@ function buildLabels({ plan, status, seam, slices, P, tEnd, tPit, sleeveR, front
       side: 0,
     });
   }
+  spreadCloseLabels(out);
   return out;
+}
+
+/** 같은 쪽 라벨 기준점이 세로로 이보다 가까우면(cm) 글자 상자를 위아래로 벌림 */
+export const LABEL_MIN_GAP = 8; // 기본 화면에서 약 32px ≥ 라벨 높이(약 24px)
+
+/**
+ * 반팔은 소매 끝(소매길이)과 겨드랑이 아래(소매통) 기준점이 몇 cm밖에 안 떨어져 라벨이 겹침.
+ * 기준점은 그대로 두고, 위쪽 라벨은 nudge −1(위로), 아래쪽은 +1(아래로) 표시해 화면에서 글자 상자만 벌림.
+ */
+export function spreadCloseLabels(labels) {
+  for (const side of [1, -1]) {
+    const list = labels.filter((l) => l.side === side).sort((a, b) => b.position[1] - a.position[1]);
+    for (let i = 1; i < list.length; i++) {
+      if (list[i - 1].position[1] - list[i].position[1] < LABEL_MIN_GAP) {
+        list[i - 1].nudge = Math.max(-1, (list[i - 1].nudge ?? 0) - 1);
+        list[i].nudge = Math.min(1, (list[i].nudge ?? 0) + 1);
+      }
+    }
+  }
+  return labels;
 }
 
 // ───────── SDF 장면(surfaceNets용) ─────────

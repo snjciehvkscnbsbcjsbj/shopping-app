@@ -177,3 +177,47 @@ button.link { border: 0; background: none; color: #2563eb; cursor: pointer; font
 .collected li { display: flex; gap: 8px; align-items: center; }
 .collected .cat { color: var(--muted); width: 34px; flex: none; }
 .collected .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 상품 목록 (products.json + 공개 데이터셋) */
+.product-list .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid #d1d5db; border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; padding: 5px 12px; border: 0; background: #fff; cursor: pointer; }
+.seg button + button { border-left: 1px solid #d1d5db; }
+.seg button.on { background: #111827; color: #fff; }
+.cards { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.cards li { min-width: 0; }
+.cards .card { display: flex; flex-direction: column; width: 100%; height: 100%; text-align: left; font: inherit; padding: 0; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; overflow: hidden; color: inherit; }
+.cards button.card { cursor: pointer; }
+.cards button.card:hover { border-color: #9ca3af; }
+.cards li.on .card { border-color: #111827; box-shadow: 0 0 0 1px #111827; }
+.cards .thumb { aspect-ratio: 3 / 4; background: #f6f7f8; display: flex; align-items: center; justify-content: center; }
+.cards .thumb img { width: 100%; height: 100%; object-fit: contain; image-rendering: auto; }
+.cards .noimg { font-size: 12px; color: var(--muted); }
+.cards .info { display: flex; flex-direction: column; gap: 2px; padding: 8px; font-size: 13px; }
+.cards .name { font-size: 13px; line-height: 1.3; }
+.brand { font-size: 12px; color: var(--muted); }
+.price { font-weight: 700; font-size: 13px; }
+.price-label { font-weight: 400; font-size: 11px; color: var(--muted); }
+.labels:empty { display: none; }
+.chip.verified { background: #ecfdf5; color: #047857; }
+.chip.estimate { background: #fff7ed; color: #b45309; margin-left: 6px; }
+.more { font: inherit; width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; cursor: pointer; }
+.picked { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.picked img { width: 60px; height: 80px; object-fit: contain; background: #f6f7f8; border-radius: 6px; }
+.picked > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.credits { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* 상품 불러오는 중: 스켈레톤 카드 */
+.cards li.skeleton .card { border-color: #eef0f2; }
+.cards li.skeleton .thumb, .cards li.skeleton .bar { background: linear-gradient(90deg, #eef0f2 25%, #f7f8f9 50%, #eef0f2 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+.cards li.skeleton .bar { display: block; height: 11px; border-radius: 4px; margin: 3px 0; }
+.bar.w80 { width: 80%; } .bar.w50 { width: 50%; } .bar.w40 { width: 40%; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .cards li.skeleton .thumb, .cards li.skeleton .bar { animation: none; } }
+
+/* 상품 성별 ≠ 내 체형 성별 안내 */
+.gender-hint { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; margin-bottom: 12px; border: 1px solid #fde68a; background: #fffbeb; border-radius: 8px; font-size: 13px; }
+.gender-hint p { margin: 0; }
+.gender-hint.on { border-color: #c7d2fe; background: #eef2ff; }
+.gender-hint button { font: inherit; font-size: 12.5px; white-space: nowrap; padding: 5px 10px; border-radius: 6px; border: 1px solid #111827; background: #111827; color: #fff; cursor: pointer; }
+.gender-hint.on button { background: #fff; color: #111827; }
