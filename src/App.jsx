@@ -1,5 +1,5 @@
 // 온미(ONME) — 나에게 맞춰 입어보는 쇼핑. 노트북 시연용(배포 없음).
-// 화면: #/login, #/signup, #/(메인), #/product/:id, #/tryon/:id, #/cart, #/my/:tab
+// 화면: #/login, #/signup, #/(메인), #/product/:id, #/tryon/:id, #/cart, #/photo, #/my/:tab
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Header from './components/shop/Header.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -8,7 +8,8 @@ import ProductPage from './pages/ProductPage.jsx';
 import TryOnPage from './pages/TryOnPage.jsx';
 import CartPage from './pages/CartPage.jsx';
 import MyPage from './pages/MyPage.jsx';
-import { useCatalog, useSession, bodyFromProfile, defaultProfile } from './lib/shop/hooks.js';
+import PhotoSearchPage from './pages/PhotoSearchPage.jsx';
+import { useCatalog, useSession, bodyFromProfile, defaultProfile, profileSummary } from './lib/shop/hooks.js';
 import { useHashRoute, navigate, PUBLIC_ROUTES } from './lib/shop/router.js';
 import { fitBadges } from './lib/shop/shopFit.js';
 import { toggleLike, addToCart, setCartQty, removeFromCart, cartCount, setOutfitSlot, emptyOutfit } from './lib/shop/userData.js';
@@ -86,6 +87,10 @@ export default function App() {
           liked={likes.includes(route.id)}
           onToggleLike={onToggleLike}
           onAddToCart={onAddToCart}
+          products={catalog.all}
+          badges={badges}
+          bodySummary={profileSummary(profile)}
+          onSetSlot={onSetSlot}
         />
       );
       break;
@@ -108,6 +113,9 @@ export default function App() {
       break;
     case 'cart':
       page = <CartPage {...cartProps} />;
+      break;
+    case 'photo':
+      page = <PhotoSearchPage products={catalog.all} badges={badges} gender={profile.input.gender} onSetSlot={onSetSlot} />;
       break;
     case 'my':
       page = (

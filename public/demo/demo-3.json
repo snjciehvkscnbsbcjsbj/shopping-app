@@ -1,0 +1,42 @@
+{
+  "id": "demo-3",
+  "title": "네이비 티 + 데님",
+  "analyzedAt": "2026-11-23T07:51:53.682Z",
+  "items": [
+    {
+      "category": "top",
+      "articleType": "Tshirts",
+      "color": "Navy Blue",
+      "pattern": "graphic",
+      "fit": "regular",
+      "style": "캐주얼",
+      "logoText": "JUST DO IT.",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    },
+    {
+      "category": "bottom",
+      "articleType": "Jeans",
+      "color": "Blue",
+      "pattern": "denim",
+      "fit": "slim",
+      "style": "캐주얼",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    },
+    {
+      "category": "shoes",
+      "articleType": "Sports Shoes",
+      "color": "Grey",
+      "pattern": "solid",
+      "fit": "unknown",
+      "style": "스포티",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    }
+  ],
+  "provider": "openrouter",
+  "model": "nvidia/nemotron-3.5-super-vl:free"
+}

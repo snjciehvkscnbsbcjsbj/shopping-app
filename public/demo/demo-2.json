@@ -1,0 +1,53 @@
+{
+  "id": "demo-2",
+  "title": "셔츠 + 슬랙스 + 구두",
+  "analyzedAt": "2026-11-23T07:51:39.066Z",
+  "items": [
+    {
+      "category": "top",
+      "articleType": "Shirts",
+      "color": "Brown",
+      "pattern": "solid",
+      "fit": "regular",
+      "style": "오피스",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    },
+    {
+      "category": "top",
+      "articleType": "Shirts",
+      "color": "White",
+      "pattern": "solid",
+      "fit": "regular",
+      "style": "오피스",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    },
+    {
+      "category": "bottom",
+      "articleType": "Trousers",
+      "color": "Grey",
+      "pattern": "solid",
+      "fit": "slim",
+      "style": "오피스",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    },
+    {
+      "category": "shoes",
+      "articleType": "Formal Shoes",
+      "color": "Brown",
+      "pattern": "solid",
+      "fit": "unknown",
+      "style": "오피스",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    }
+  ],
+  "provider": "openrouter",
+  "model": "nvidia/nemotron-3.5-super-vl:free"
+}

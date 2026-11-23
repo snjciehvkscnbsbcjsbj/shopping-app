@@ -1,0 +1,23 @@
+{
+  "note": "데이터셋 상품 이미지로 합성한 예시 사진과 미리 계산한 분석 결과",
+  "demos": [
+    {
+      "id": "demo-1",
+      "title": "블랙 후드 + 청바지",
+      "image": "/demo/demo-1.jpg",
+      "result": "/demo/demo-1.json"
+    },
+    {
+      "id": "demo-2",
+      "title": "셔츠 + 슬랙스 + 구두",
+      "image": "/demo/demo-2.jpg",
+      "result": "/demo/demo-2.json"
+    },
+    {
+      "id": "demo-3",
+      "title": "네이비 티 + 데님",
+      "image": "/demo/demo-3.jpg",
+      "result": "/demo/demo-3.json"
+    }
+  ]
+}

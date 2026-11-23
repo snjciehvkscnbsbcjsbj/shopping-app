@@ -5,6 +5,7 @@ import { fitBySize, BADGE } from '../lib/shop/shopFit.js';
 import { TOP_FIELDS, BOTTOM_FIELDS, FIELD_LABELS } from '../lib/productImport/sizeTable.js';
 import { SHOE_WIDTH } from '../lib/datasetCatalog/convert.js';
 import { tryOnPath } from '../lib/shop/router.js';
+import OutfitRecs from '../components/shop/OutfitRecs.jsx';
 
 const CATEGORY_KO = { top: '상의', outer: '상의', bottom: '하의', shoes: '신발' };
 const GENDER_KO = { male: '남성', female: '여성', unisex: '공용' };
@@ -73,7 +74,7 @@ function MeasureTable({ product, selected }) {
 }
 
 /** 상품 상세 */
-export default function ProductPage({ product, loading, body, profileGender, liked, onToggleLike, onAddToCart }) {
+export default function ProductPage({ product, loading, body, profileGender, liked, onToggleLike, onAddToCart, products = [], badges = new Map(), bodySummary = '', onSetSlot }) {
   const fit = useMemo(() => (product ? fitBySize(body, product) : null), [body, product]);
   const [size, setSize] = useState(null);
   const [toast, setToast] = useState('');
@@ -223,6 +224,7 @@ export default function ProductPage({ product, loading, body, profileGender, lik
           </p>
         </section>
       </div>
+      {canTryOn && onSetSlot && <OutfitRecs product={product} products={products} badges={badges} bodySummary={bodySummary} onSetSlot={onSetSlot} />}
     </main>
   );
 }

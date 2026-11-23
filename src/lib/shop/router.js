@@ -8,6 +8,7 @@ const ROUTES = [
   ['product', /^\/product\/([^/]+)$/],
   ['tryon', /^\/tryon(?:\/([^/]+))?$/],
   ['cart', /^\/cart$/],
+  ['photo', /^\/photo$/],
   ['my', /^\/my(?:\/([a-z]+))?$/],
 ];
 

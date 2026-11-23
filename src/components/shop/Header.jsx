@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { navigate } from '../../lib/shop/router.js';
 
-/** 온미 상단 헤더: 로고, 검색창, 사진 검색(준비 중), 장바구니, 마이페이지 */
+/** 온미 상단 헤더: 로고, 검색창, 사진 검색, 입어보기, 장바구니, 마이페이지 */
 export default function Header({ user, cartCount, query, onSearch }) {
   const [text, setText] = useState(query ?? '');
   useEffect(() => setText(query ?? ''), [query]);
@@ -38,13 +38,13 @@ export default function Header({ user, cartCount, query, onSearch }) {
           </button>
         </form>
         <nav className="header-actions" aria-label="내 메뉴">
-          <button type="button" className="header-link photo" disabled title="사진으로 비슷한 옷 찾기 — 준비 중">
+          <a href="#/photo" className="header-link photo" title="사진으로 비슷한 옷 찾기" aria-label="사진으로 비슷한 옷 찾기">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
               <circle cx="12" cy="13" r="3.5" />
             </svg>
             <span>사진검색</span>
-          </button>
+          </a>
           <a href="#/tryon" className="header-link tryon-link" title="코디 입어보기 — 상의·하의·신발을 내 체형 마네킹에 같이 입혀 봐요" aria-label="코디 입어보기">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 6.5a1.8 1.8 0 1 1 1.8-1.8c0 1-1.8 1.4-1.8 2.6l8.3 6.2a1.3 1.3 0 0 1-.8 2.4H4.5a1.3 1.3 0 0 1-.8-2.4z" />

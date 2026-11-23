@@ -1,0 +1,42 @@
+{
+  "id": "demo-1",
+  "title": "블랙 후드 + 청바지",
+  "analyzedAt": "2026-11-23T07:51:22.006Z",
+  "items": [
+    {
+      "category": "top",
+      "articleType": "Sweatshirts",
+      "color": "Black",
+      "pattern": "solid",
+      "fit": "regular",
+      "style": "캐주얼",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    },
+    {
+      "category": "bottom",
+      "articleType": "Jeans",
+      "color": "Blue",
+      "pattern": "denim",
+      "fit": "regular",
+      "style": "캐주얼",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    },
+    {
+      "category": "shoes",
+      "articleType": "Sports Shoes",
+      "color": "White",
+      "pattern": "other",
+      "fit": "unknown",
+      "style": "스포티",
+      "logoText": "",
+      "brand": "확인 불가",
+      "brandConfidence": "low"
+    }
+  ],
+  "provider": "openrouter",
+  "model": "nvidia/nemotron-3.5-super-vl:free"
+}

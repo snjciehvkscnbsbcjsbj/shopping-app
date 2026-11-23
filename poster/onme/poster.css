@@ -9,7 +9,6 @@
   --fit: #0a7f3f;
   --loose: #1e5bd6;
   --tight: #d32f2f;
-  --dev: #a15c00;
   --safe: 20mm;
 }
 * { box-sizing: border-box; }
@@ -77,13 +76,9 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 /* 4. 핵심 기능 */
 .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6mm; }
 .cards li { position: relative; border: 0.6mm solid var(--ink); border-radius: 5mm; padding: 5.5mm 6mm 6mm; }
-.cards li.dev { border-style: dashed; border-color: #9a9a9a; }
 .cards svg { width: 13mm; height: 13mm; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.cards li.dev svg { stroke: #8a8a8a; }
 .cards h3 { font-size: 22pt; font-weight: 800; color: var(--ink); margin-top: 3mm; white-space: nowrap; line-height: 1.2; }
-.cards li.dev h3 { color: #555; }
 .cards p { font-size: 15pt; line-height: 1.4; color: #444; margin-top: 2mm; }
-.badge-dev { position: absolute; top: 5mm; right: 5mm; font-size: 13pt; font-weight: 800; color: var(--dev); background: #fff4e5; border-radius: 2mm; padding: 1.2mm 3.2mm; }
 
 /* 5. 하단: QR + 주소 + 체험 계정 */
 .bottom { margin-top: auto; display: flex; align-items: center; gap: 12mm; background: var(--soft); border-radius: 6mm; padding: 6mm 12mm; }

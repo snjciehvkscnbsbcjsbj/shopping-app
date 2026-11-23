@@ -25,6 +25,19 @@
 - `npm run dev` 하나로 화면과 `/api` 함수가 함께 뜹니다(Vite 미들웨어, Vercel 로그인 불필요). `.env`는 서버 쪽에서만 읽습니다.
 - `.env.example`을 `.env`로 복사해 `OPENROUTER_API_KEY`, `GEMINI_API_KEY`를 넣으세요. 실측표 읽기 모델은 `OPENROUTER_VISION_MODEL`, `GEMINI_MODEL`로 바꿀 수 있습니다.
 
+- 배포판(키 없음) 상태로 시험: 키 환경변수를 지우고 `VERCEL=1`로 빌드·미리보기하면 `.env`를 읽지 않고 `/api`도 같이 뜹니다.
+  - PowerShell: `$env:VERCEL='1'; npm run build; npx vite preview --port 4173`
+
+## AI 코디 추천 · 사진 검색
+
+- AI 호출 공통(`api/_lib/aiClient.js`): OpenRouter 무료 모델 → 실패·한도면 Gemini, 재시도 최대 1번, 같은 입력은 `.cache/outfit/`, `.cache/photo/`에서 응답. 키가 없거나 실패하면 화면은 규칙 기반 결과로 이어가고 `기본 추천`/`기본 검색`이라고 작게 표시합니다.
+  - 모델: 기본 `nvidia/nemotron-3.5-super-vl:free`(코디 순위도 같은 모델, `OPENROUTER_TEXT_MODEL`로 변경 가능), Gemini `gemini-3.5-flash-lite`.
+- **코디 추천**(상품 상세 아래): 상의 → 하의+신발, 하의 → 상의+신발 3세트. 규칙(`src/lib/outfit/`)으로 후보를 고르고(색 조화·상황·계절·성별, 내 체형에 `작음`인 상품 제외) AI는 후보 중 순위와 한국어 한 줄 이유만 정합니다. `3D로 같이 입어보기`는 세 슬롯을 한 번에 채웁니다.
+- **사진 검색**(헤더 카메라, `#/photo`): 업로드·붙여넣기(Ctrl+V)·끌어다 놓기, 폰은 카메라 촬영/앨범. 사진은 긴 변 1024px JPEG로 줄여 보내고 저장하지 않습니다. 인물 식별은 하지 않도록 프롬프트에 적고, 결과는 정해진 필드만 남깁니다.
+  - OpenRouter만 기본으로 쓰고, Gemini로 넘어갈 때는 "Gemini 무료 등급은 입력이 서비스 개선에 쓰일 수 있음" 동의를 받은 뒤에만 보냅니다.
+  - 브랜드는 보이는 글자에 브랜드 이름이 있고 확신이 높을 때만, 아니면 `확인 불가`. 구매처는 무신사·네이버쇼핑·쿠팡 **검색 링크만** 만듭니다(페이지를 가져오지 않음).
+  - 예시 모드: `public/demo/`의 예시 사진 3장(데이터셋 상품 이미지로 합성, 얼굴 없는 제품 컷)과 미리 분석한 결과 JSON. 다시 만들기: `npm run build:demo -- --analyze`(AI 3회).
+
 ## 상품 데이터
 
 상품 목록은 두 파일을 합쳐 씁니다.

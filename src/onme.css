@@ -49,7 +49,6 @@ body:has(.onme) { background: #fff; }
 .header-actions { margin-left: auto; display: flex; align-items: center; gap: 18px; }
 .header-link { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; font-size: 11px; color: var(--ink); text-decoration: none; border: 0; background: none; cursor: pointer; padding: 0; }
 .header-link span { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.header-link.photo:disabled { color: #9e9e9e; cursor: not-allowed; }
 .header-link .count { position: absolute; top: -6px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 10.5px; line-height: 17px; text-align: center; }
 
 /* 공통 페이지 폭 */
@@ -312,14 +311,14 @@ body:has(.onme) { background: #fff; }
 .fit-list li.alter { border-left-color: #f59e0b; }
 .fit-list li.alter .badge { color: #a15c00; }
 
-/* 폰 화면: 헤더가 화면 밖으로 넘치지 않게(검색창이 줄어들고, 준비 중인 사진검색은 숨김) */
+/* 폰 화면: 헤더가 화면 밖으로 넘치지 않게(검색창이 줄어들고, 사진검색은 아이콘만) */
 @media (max-width: 760px) {
   .onme-header-inner { gap: 10px; }
   .logo-en { font-size: 20px; }
   .search { min-width: 0; height: 36px; padding-left: 10px; }
   .search input { font-size: 13px; }
   .header-actions { gap: 12px; flex: none; }
-  .header-link.photo { display: none; }
+
   .tryon-top { flex-wrap: wrap; }
   .tryon-top .note { margin-left: 0; }
 }
@@ -364,4 +363,106 @@ body:has(.onme) { background: #fff; }
 @media (max-width: 760px) {
   .header-link.tryon-link span { display: block; font-size: 10px; }
   .header-link.tryon-link { padding: 3px 6px 2px; border-radius: 6px; background: #000; color: #fff !important; }
+}
+
+/* ── AI 코디 추천(상품 상세 아래) ── */
+.outfit-recs { margin: 48px 0 8px; padding-top: 28px; border-top: 1px solid var(--hair); }
+.outfit-recs-head { display: flex; align-items: center; gap: 10px; }
+.outfit-recs-head h2 { margin: 0; font-size: 19px; font-weight: 800; }
+.rec-source { font-size: 11px; font-weight: 700; color: var(--sub); border: 1px solid var(--hair); border-radius: 999px; padding: 2px 8px; }
+.rec-source.ai { color: #5b3fd6; border-color: #d9d0fb; background: #f6f3ff; }
+.outfit-recs-sub { margin: 6px 0 16px; font-size: 13px; color: var(--sub); }
+.outfit-sets { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.outfit-set { border: 1px solid var(--hair); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.outfit-set-top { font-size: 13px; }
+.outfit-items { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.outfit-item { display: grid; gap: 6px; text-decoration: none; color: inherit; min-width: 0; }
+.outfit-thumb { aspect-ratio: 3 / 4; background: #fff; border-radius: 4px; overflow: hidden; display: grid; place-items: center; border: 1px solid #f0f0f0; }
+.outfit-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.outfit-item-info { display: grid; gap: 2px; font-size: 12px; min-width: 0; justify-items: start; }
+.outfit-item-info small { color: var(--sub); font-size: 11px; }
+.outfit-item-info b { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.outfit-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.outfit-reason { margin: 0; font-size: 13px; line-height: 1.5; color: #333; flex: 1; }
+.outfit-try { width: 100%; height: 40px; font-size: 13px; }
+.outfit-empty { padding: 20px; background: var(--soft); border-radius: 4px; font-size: 13.5px; color: var(--sub); margin: 0; }
+@media (max-width: 860px) {
+  /* 폰: 가로로 넘겨 보는 카드 */
+  .outfit-sets { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; gap: 12px; margin: 0 -16px; padding: 0 16px 8px; -webkit-overflow-scrolling: touch; }
+  .outfit-set { flex: 0 0 78%; scroll-snap-align: start; }
+}
+
+/* ── 사진으로 비슷한 옷 찾기 ── */
+.photo-page .page-title { margin-bottom: 14px; }
+.photo-drop { border: 1.5px dashed #c4c4c4; border-radius: 8px; padding: 28px 20px; background: #fafafa; transition: border-color 0.15s, background 0.15s; }
+.photo-drop.over { border-color: var(--ink); background: #f0f0f0; }
+.photo-drop.has-photo { border-style: solid; border-color: var(--hair); background: #fff; padding: 16px; }
+.photo-drop-inner { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.photo-drop-icon { width: 40px; height: 40px; fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.photo-drop-title { margin: 0; font-size: 16px; font-weight: 800; }
+.photo-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
+.photo-buttons label { cursor: pointer; }
+.privacy-note { margin: 6px 0 0; font-size: 12px; color: var(--sub); }
+.photo-preview { display: flex; align-items: flex-end; gap: 14px; }
+.photo-preview img { max-height: 260px; max-width: min(100%, 320px); border-radius: 6px; object-fit: contain; background: #f4f4f4; }
+.phone-only { display: none !important; }
+.photo-notice { margin: 14px 0 0; padding: 12px 14px; border-radius: 4px; background: #fff8e6; color: #6b4a00; font-size: 13.5px; }
+.photo-analyzing { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-size: 14px; color: #333; }
+.spinner { width: 16px; height: 16px; border: 2px solid #ddd; border-top-color: var(--ink); border-radius: 50%; animation: spin 0.8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+.gemini-consent { margin: 16px 0 0; padding: 16px; border: 1px solid #e3dcfb; background: #f8f6ff; border-radius: 6px; display: grid; gap: 10px; font-size: 13.5px; }
+.gemini-consent p { margin: 0; }
+.gemini-consent label { display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; cursor: pointer; }
+.gemini-consent input { margin-top: 3px; }
+.gemini-consent .photo-buttons { justify-content: flex-start; }
+.manual-picker { margin: 16px 0 0; display: grid; gap: 12px; }
+.manual-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 8px; font-size: 13px; font-weight: 700; }
+.manual-row > span { padding-top: 7px; }
+.manual-row .chips { flex-wrap: wrap; }
+.color-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.color-chips button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #d6d6d6; border-radius: 999px; background: #fff; font: inherit; font-size: 12.5px; cursor: pointer; }
+.color-chips button.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
+.color-chips i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.15); }
+.rec-note-small { margin: 8px 0 0; font-size: 11.5px; color: var(--sub); }
+.photo-results { margin-top: 24px; display: grid; gap: 28px; }
+.photo-results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--hair); }
+.photo-results-head p { margin: 0; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.photo-results-head .btn-primary small { font-weight: 500; opacity: 0.75; font-size: 12px; }
+.photo-item { display: grid; gap: 10px; }
+.photo-item-head { display: flex; gap: 10px; align-items: flex-start; }
+.photo-item-no { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; flex: none; margin-top: 2px; }
+.photo-item h3 { margin: 0; font-size: 17px; font-weight: 800; }
+.photo-item-tags { margin: 2px 0 0; font-size: 12.5px; color: var(--sub); }
+.photo-brand { margin: 0; font-size: 13px; }
+.photo-brand small { color: var(--sub); }
+.shop-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
+.shop-links > span { color: var(--sub); margin-right: 4px; }
+.shop-link { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid #d6d6d6; border-radius: 999px; color: var(--ink); text-decoration: none; font-weight: 700; }
+.shop-link:hover { border-color: var(--ink); }
+.shop-link::after { content: '↗'; margin-left: 4px; font-weight: 400; color: var(--sub); }
+.photo-similar-title { margin: 6px 0 0; font-size: 14px; }
+.photo-similar-title small { font-weight: 500; color: var(--sub); }
+.product-grid.photo-matches { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 16px 10px; }
+.photo-matches .name { font-size: 12px; }
+.demo-photos { margin: 28px 0 0; }
+.demo-photos.primary { margin: 0 0 20px; padding: 18px; background: var(--soft); border-radius: 8px; }
+.demo-photos h2 { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
+.demo-photos .note { margin: 0 0 10px; }
+.demo-photos ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 160px)); gap: 12px; }
+.demo-photos button { display: grid; gap: 6px; width: 100%; padding: 6px; border: 1px solid var(--hair); border-radius: 6px; background: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.demo-photos button.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.demo-photos img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px; background: #eee; }
+@media (max-width: 1180px) { .product-grid.photo-matches { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .desktop-only { display: none; }
+  .phone-only { display: inline-flex !important; }
+  .photo-drop { padding: 22px 14px; }
+  .photo-preview { flex-direction: column; align-items: stretch; }
+  .photo-preview img { max-width: 100%; max-height: 300px; }
+  /* 폰: 비슷한 상품은 가로로 넘겨 보기 */
+  .product-grid.photo-matches { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; gap: 10px; margin: 0 -16px; padding: 0 16px 6px; }
+  .photo-matches .product-card { flex: 0 0 40%; scroll-snap-align: start; }
+  .demo-photos ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .photo-results-head .btn-primary { width: 100%; }
 }
