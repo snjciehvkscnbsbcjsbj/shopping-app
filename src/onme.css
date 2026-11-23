@@ -167,7 +167,7 @@ body:has(.onme) { background: #fff; }
 .crumbs { font-size: 12.5px; color: var(--sub); padding: 18px 0; display: flex; gap: 6px; }
 .crumbs a { text-decoration: none; }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: start; }
-@media (max-width: 860px) { .detail-grid { grid-template-columns: 1fr; gap: 24px; } }
+@media (max-width: 860px) { .detail-grid { grid-template-columns: 1fr; gap: 24px; } .detail-image { position: static; } }
 .detail-image { position: sticky; top: 84px; }
 .detail-info .labels { display: flex; gap: 6px; flex-wrap: wrap; }
 .detail-brand { margin: 12px 0 4px; font-size: 15px; font-weight: 800; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -311,3 +311,23 @@ body:has(.onme) { background: #fff; }
 .slot-fit .sizes button { display: grid; gap: 1px; min-width: 52px; }
 .fit-list li.alter { border-left-color: #f59e0b; }
 .fit-list li.alter .badge { color: #a15c00; }
+
+/* 폰 화면: 헤더가 화면 밖으로 넘치지 않게(검색창이 줄어들고, 준비 중인 사진검색은 숨김) */
+@media (max-width: 760px) {
+  .onme-header-inner { gap: 10px; }
+  .logo-en { font-size: 20px; }
+  .search { min-width: 0; height: 36px; padding-left: 10px; }
+  .search input { font-size: 13px; }
+  .header-actions { gap: 12px; flex: none; }
+  .header-link.photo { display: none; }
+  .tryon-top { flex-wrap: wrap; }
+  .tryon-top .note { margin-left: 0; }
+}
+@media (max-width: 860px) {
+  /* 폰·태블릿: 상품 사진이 정보 위로 겹치지 않게(데스크톱의 sticky 해제) */
+  .detail-image { position: static; }
+  /* 3D 입어보기: 한 열 그리드가 긴 상품명(select) 때문에 화면보다 넓어지지 않게 */
+  .tryon .layout { grid-template-columns: minmax(0, 1fr); }
+  .tryon .layout > * { min-width: 0; }
+  .fit-panel select { max-width: 100%; }
+}

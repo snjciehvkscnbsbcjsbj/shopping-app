@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>온미 (ONME) — A2 포스터</title>
+    <link rel="stylesheet" href="{{ROOT}}poster/onme/poster.css" />
+    <style>
+      @font-face { font-family: 'Pretendard'; font-weight: 400; src: url('{{ROOT}}node_modules/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2') format('woff2'); }
+      @font-face { font-family: 'Pretendard'; font-weight: 500; src: url('{{ROOT}}node_modules/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2') format('woff2'); }
+      @font-face { font-family: 'Pretendard'; font-weight: 600; src: url('{{ROOT}}node_modules/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2') format('woff2'); }
+      @font-face { font-family: 'Pretendard'; font-weight: 700; src: url('{{ROOT}}node_modules/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2') format('woff2'); }
+      @font-face { font-family: 'Pretendard'; font-weight: 800; src: url('{{ROOT}}node_modules/pretendard/dist/web/static/woff2/Pretendard-ExtraBold.woff2') format('woff2'); }
+      @font-face { font-family: 'Pretendard'; font-weight: 900; src: url('{{ROOT}}node_modules/pretendard/dist/web/static/woff2/Pretendard-Black.woff2') format('woff2'); }
+    </style>
+  </head>
+  <body>
+    <main class="poster" id="poster">
+      <!-- 1. 상단 헤더 -->
+      <header class="hero">
+        <p class="school">상명대학교 천안캠퍼스 <span>·</span> 제작 이은석</p>
+        <div class="hero-row">
+          <div class="brand">
+            <div class="app-icon" aria-hidden="true"><span>O</span></div>
+            <div>
+              <h1><span class="en">ONME</span> <span class="ko">온미</span></h1>
+              <p class="tagline">내 체형에 맞춰 입어보고 사세요.</p>
+            </div>
+          </div>
+          <div class="stat">
+            <p class="stat-label">체형 조합</p>
+            <p class="stat-num">{{COMBOS}}<span>가지</span></p>
+            <p class="stat-note">{{COMBOS_NOTE}}</p>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. 문제 제기 -->
+      <section class="problem">
+        <h2>사이즈표만 보고 옷 사지 마세요!</h2>
+        <p class="lead">키·몸무게가 같아도 어깨, 흉통, 허벅지에 따라 같은 M 사이즈가 다르게 맞아요.<br />온미는 체형을 세분화해서 <b>사이즈별로 어디가 끼고 어디가 남는지</b> 미리 보여줘요.</p>
+        <ul class="chips">
+          <li><b>어깨 넓은 마른형</b><small>어깨 골격 넓음 + 체지방 마름</small></li>
+          <li><b>흉통 발달형</b><small>몸통 두께 두꺼움</small></li>
+          <li><b>근육형</b><small>근육량 근육질</small></li>
+          <li><b>하체 발달형</b><small>허벅지 두꺼움</small></li>
+          <li><b>상체 짧은형</b><small>상체 길이 짧음</small></li>
+          <li><b>통통형</b><small>체지방 통통</small></li>
+        </ul>
+      </section>
+
+      <!-- 3. 사용 흐름 -->
+      <section class="flow">
+        <h2 class="section-title">이렇게 써요</h2>
+        <ol class="steps">
+          <li>
+            <div class="phone"><img src="{{ROOT}}docs/screenshots/mobile-01.png" alt="체형 입력 화면" /></div>
+            <p class="step-name"><span>1</span>내 체형 입력</p>
+            <p class="step-desc">성별·키와 체형 축을 고르면<br />치수를 추정해요. 직접 입력도 OK</p>
+          </li>
+          <li>
+            <div class="phone"><img src="{{ROOT}}docs/screenshots/mobile-02.png" alt="사이즈별 핏 예측 화면" /></div>
+            <p class="step-name"><span>2</span>사이즈별 핏 예측</p>
+            <p class="step-desc">S·M·L·XL마다 어깨·가슴·총장을<br />판정하고 추천 사이즈를 골라요</p>
+          </li>
+          <li>
+            <div class="phone"><img src="{{ROOT}}docs/screenshots/mobile-03.png" alt="3D 코디 입어보기 화면" /></div>
+            <p class="step-name"><span>3</span>3D 코디 입어보기</p>
+            <p class="step-desc">상의·하의·신발을 내 체형 마네킹에<br />같이 입혀 돌려 봐요</p>
+          </li>
+        </ol>
+      </section>
+
+      <!-- 4. 핵심 기능 -->
+      <section class="features">
+        <h2 class="section-title">핵심 기능</h2>
+        <ul class="cards">
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="10" r="6" /><path d="M12 44V28c0-7 5-12 12-12s12 5 12 12v16" /><path d="M18 30h12" /></svg>
+            <h3>세분화 체형 핏 예측</h3>
+            <p>체형 축 7개 + 치수 직접 입력. 상의·하의·신발 사이즈별 끼임·적당·여유</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l16 9v22l-16 9-16-9V13z" /><path d="M8 13l16 9 16-9M24 22v22" /></svg>
+            <h3>3D 마네킹 입어보기</h3>
+            <p>상의·하의·신발을 같이 입혀 정면·측면·후면으로 회전</p>
+          </li>
+          <li class="dev">
+            <span class="badge-dev">개발 중</span>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8l-8 6 4 8 4-2v20h20V20l4 2 4-8-8-6c-2 3-5 5-10 5s-8-2-10-5z" /><path d="M34 28l3 3 6-6" /></svg>
+            <h3>AI 코디 추천</h3>
+            <p>체형과 고른 상의에 어울리는 하의·신발 추천</p>
+          </li>
+          <li class="dev">
+            <span class="badge-dev">개발 중</span>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 16h8l4-6h12l4 6h8v24H6z" /><circle cx="24" cy="28" r="7" /></svg>
+            <h3>사진으로 옷 찾기</h3>
+            <p>사진 속 옷과 비슷한 상품 찾기</p>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 5. 하단 -->
+      <footer class="bottom">
+        <div class="qr-box">{{QR}}</div>
+        <div class="cta">
+          <p class="cta-title">QR 찍고 바로 입어보기</p>
+          <p class="url">{{URL_TEXT}}</p>
+          <div class="demo">
+            <p class="demo-label">체험 계정</p>
+            <p><span>ID</span> demo <span class="sep">/</span> <span>PW</span> demo1234</p>
+          </div>
+        </div>
+      </footer>
+      <p class="credits">마네킹: MakeHuman (CC0) · 상품 이미지·정보: Fashion Product Images Dataset (Myntra, MIT License) · 폰트: Pretendard (OFL)</p>
+    </main>
+  </body>
+</html>

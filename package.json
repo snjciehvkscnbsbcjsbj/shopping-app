@@ -13,7 +13,8 @@
     "test:tryon": "node scripts/testTryon.js",
     "test": "node --test \"src/lib/**/*.test.js\"",
     "read:charts": "node scripts/readSizeCharts.js",
-    "import:catalog": "node scripts/importCatalog.js"
+    "import:catalog": "node scripts/importCatalog.js",
+    "poster": "node scripts/poster/render.mjs poster/onme onme-poster"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",
@@ -31,6 +32,10 @@
     "@vitejs/plugin-react": "^4.3.4",
     "hyparquet": "^1.33.1",
     "hyparquet-compressors": "^1.1.3",
+    "jsqr": "^1.4.0",
+    "pretendard": "^1.3.9",
+    "puppeteer-core": "^25.18.1",
+    "qrcode": "^1.5.4",
     "sharp": "^0.33.5",
     "vite": "^5.4.11"
   }

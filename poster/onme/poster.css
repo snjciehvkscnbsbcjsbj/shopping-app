@@ -1,0 +1,102 @@
+/* 온미 A2 포스터 (420 × 594mm, 세로). 크기는 mm/pt만 씀. 색은 앱 테마(onme.css)와 같게 */
+@page { size: 420mm 594mm; margin: 0; }
+:root {
+  --ink: #000;
+  --ink-2: #222;
+  --sub: #6b6b6b;
+  --hair: #e3e3e3;
+  --soft: #f5f5f5;
+  --fit: #0a7f3f;
+  --loose: #1e5bd6;
+  --tight: #d32f2f;
+  --dev: #a15c00;
+  --safe: 20mm;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body { font-family: 'Pretendard', sans-serif; color: var(--ink-2); -webkit-print-color-adjust: exact; print-color-adjust: exact; letter-spacing: -0.02em; }
+.poster {
+  width: 420mm;
+  height: 594mm;
+  overflow: hidden;
+  position: relative;
+  padding: var(--safe) var(--safe) 15mm;
+  display: flex;
+  flex-direction: column;
+  gap: 7mm;
+}
+h1, h2, h3, p { margin: 0; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+.section-title { font-size: 34pt; font-weight: 800; color: var(--ink); margin-bottom: 4.5mm; letter-spacing: -0.03em; }
+
+/* 1. 헤더: 검정 띠 */
+.hero { background: var(--ink); color: #fff; border-radius: 6mm; padding: 9mm 13mm 10mm; }
+.school { font-size: 18pt; font-weight: 600; color: #cfcfcf; }
+.school span { color: #6f6f6f; margin: 0 2mm; }
+.hero-row { display: flex; align-items: center; justify-content: space-between; gap: 10mm; margin-top: 6mm; }
+.brand { display: flex; align-items: center; gap: 8mm; min-width: 0; }
+.app-icon { width: 38mm; height: 38mm; border-radius: 8.5mm; background: #fff; display: grid; place-items: center; flex: none; }
+.app-icon span { font: 900 86pt/1 'Arial Black', 'Pretendard', sans-serif; color: var(--ink); transform: translateY(-1.5mm); }
+.hero h1 { font-weight: 900; line-height: 1; white-space: nowrap; }
+.hero h1 .en { font: 900 92pt/0.95 'Arial Black', 'Pretendard', sans-serif; letter-spacing: -0.04em; }
+.hero h1 .ko { font-size: 46pt; font-weight: 800; color: #bdbdbd; margin-left: 3mm; }
+.tagline { font-size: 30pt; font-weight: 700; margin-top: 4mm; white-space: nowrap; }
+.stat { flex: none; background: #fff; color: var(--ink); border-radius: 5mm; padding: 6mm 9mm; text-align: center; min-width: 98mm; }
+.stat-label { font-size: 20pt; font-weight: 700; color: var(--sub); }
+.stat-num { font-size: 74pt; font-weight: 900; line-height: 1.05; letter-spacing: -0.04em; color: var(--fit); }
+.stat-num span { font-size: 32pt; font-weight: 800; color: var(--ink); margin-left: 1.5mm; }
+.stat-note { font-size: 13pt; color: var(--sub); margin-top: 1.5mm; line-height: 1.35; }
+
+/* 2. 문제 제기 */
+.problem h2 { font-size: 54pt; font-weight: 900; color: var(--ink); letter-spacing: -0.04em; line-height: 1.1; }
+.problem .lead { font-size: 21pt; line-height: 1.45; margin-top: 3.5mm; color: #333; }
+.problem .lead b { color: var(--ink); font-weight: 800; box-shadow: inset 0 -3.2mm 0 #d8f3e3; }
+.chips { display: flex; flex-wrap: wrap; gap: 3mm; margin-top: 5mm; }
+.chips li { border: 0.6mm solid var(--ink); border-radius: 30mm; padding: 2.2mm 5.5mm; display: flex; align-items: baseline; gap: 3mm; }
+.chips b { font-size: 21pt; font-weight: 800; color: var(--ink); }
+.chips small { font-size: 12.5pt; color: var(--sub); }
+
+/* 3. 사용 흐름: 폰 목업 3개 */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10mm; counter-reset: step; }
+.steps li { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.phone {
+  width: 58mm;
+  aspect-ratio: 1170 / 2532;
+  border-radius: 9mm;
+  background: #111;
+  padding: 3.2mm;
+  box-shadow: 0 2mm 6mm rgba(0, 0, 0, 0.18);
+  position: relative;
+}
+.phone::before { content: ''; position: absolute; top: 4.4mm; left: 50%; width: 14mm; height: 3.4mm; border-radius: 3mm; background: #111; transform: translateX(-50%); z-index: 2; }
+.phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 6.6mm; display: block; background: #fff; }
+.step-name { font-size: 27pt; font-weight: 800; color: var(--ink); margin-top: 5mm; white-space: nowrap; display: flex; align-items: center; gap: 3mm; }
+.step-name span { width: 10.5mm; height: 10.5mm; border-radius: 50%; background: var(--ink); color: #fff; font-size: 18pt; display: grid; place-items: center; }
+.step-desc { font-size: 17pt; color: #444; line-height: 1.4; margin-top: 2mm; }
+
+/* 4. 핵심 기능 */
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6mm; }
+.cards li { position: relative; border: 0.6mm solid var(--ink); border-radius: 5mm; padding: 5.5mm 6mm 6mm; }
+.cards li.dev { border-style: dashed; border-color: #9a9a9a; }
+.cards svg { width: 13mm; height: 13mm; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.cards li.dev svg { stroke: #8a8a8a; }
+.cards h3 { font-size: 22pt; font-weight: 800; color: var(--ink); margin-top: 3mm; white-space: nowrap; line-height: 1.2; }
+.cards li.dev h3 { color: #555; }
+.cards p { font-size: 15pt; line-height: 1.4; color: #444; margin-top: 2mm; }
+.badge-dev { position: absolute; top: 5mm; right: 5mm; font-size: 13pt; font-weight: 800; color: var(--dev); background: #fff4e5; border-radius: 2mm; padding: 1.2mm 3.2mm; }
+
+/* 5. 하단: QR + 주소 + 체험 계정 */
+.bottom { margin-top: auto; display: flex; align-items: center; gap: 12mm; background: var(--soft); border-radius: 6mm; padding: 6mm 12mm; }
+.qr-box { width: 78mm; height: 78mm; flex: none; background: #fff; border-radius: 3mm; display: grid; place-items: center; }
+.qr-box svg, .qr-box img { width: 78mm; height: 78mm; display: block; }
+.qr-missing { width: 78mm; height: 78mm; border: 1mm dashed var(--tight); display: grid; place-items: center; text-align: center; font-size: 18pt; color: var(--tight); font-weight: 700; padding: 6mm; }
+.cta { display: flex; flex-direction: column; gap: 5mm; min-width: 0; }
+.cta-title { font-size: 46pt; font-weight: 900; color: var(--ink); letter-spacing: -0.04em; line-height: 1.1; }
+.url { font-size: 26pt; font-weight: 700; color: var(--loose); word-break: break-all; }
+.demo { display: flex; align-items: center; gap: 6mm; background: #fff; border-radius: 4mm; padding: 4.5mm 7mm; align-self: flex-start; }
+.demo-label { font-size: 20pt; font-weight: 800; color: #fff; background: var(--ink); border-radius: 2mm; padding: 1mm 4mm; }
+.demo p:last-child { font-size: 30pt; font-weight: 800; color: var(--ink); }
+.demo p:last-child span { font-size: 18pt; font-weight: 700; color: var(--sub); margin-right: 1mm; }
+.demo .sep { color: #c4c4c4 !important; margin: 0 3mm !important; }
+
+.credits { font-size: 11pt; color: #8a8a8a; text-align: center; margin-top: -2mm; }
