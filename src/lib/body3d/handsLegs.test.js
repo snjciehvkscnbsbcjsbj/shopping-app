@@ -124,3 +124,27 @@ test('바지 쉘이 다리를 따라감: 몸에 붙는 사이즈면 허벅지가
   }
   assert.ok(widths.thick > widths.thin + 0.3, `${widths.thick} vs ${widths.thin}`);
 });
+
+test('손 비율: 손 길이(손목 ~ 손끝)는 키의 약 10.8%(여자 약 10.4%), 키가 작거나 커도 같은 비율', () => {
+  const ratios = { male: [], female: [] };
+  for (const [gender, heights] of [['male', [160, 178, 195]], ['female', [150, 161, 180]]]) {
+    for (const height of heights) {
+      const { input, body, fit } = setup(gender, { height });
+      const model = models[gender];
+      const r = buildBodyMesh(model, { body, height: input.height, shape: input });
+      const F = handFrame(model, fit.positions);
+      const P = r.mesh.positions;
+      let len = 0;
+      for (let i = model.n; i < P.length / 3; i++) {
+        if (P[i * 3] <= 0) continue;
+        const d = Math.hypot(P[i * 3] - F.cw[0], P[i * 3 + 1] - F.cw[1], P[i * 3 + 2] - F.cw[2]);
+        if (d < 30) len = Math.max(len, d);
+      }
+      ratios[gender].push(len / input.height);
+    }
+  }
+  for (const r of ratios.male) assert.ok(r > 0.102 && r < 0.112, `남 ${r.toFixed(4)}`);
+  for (const r of ratios.female) assert.ok(r > 0.098 && r < 0.108, `여 ${r.toFixed(4)}`);
+  for (const g of ['male', 'female']) assert.ok(Math.max(...ratios[g]) - Math.min(...ratios[g]) < 0.003, `${g} 키별 비율 차이`);
+  assert.ok(ratios.female[1] < ratios.male[1]);
+});

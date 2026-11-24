@@ -1,18 +1,16 @@
 // 마네킹 손: 원본(MakeHuman) 손은 손가락이 벌어지고 꺾여 있어 어색함 → 손목 아래를 단순한 마네킹 손으로 바꿔 그림.
-//   팔 메시를 손목 단면(평면)에서 정확히 자르고, 그 잘린 단면을 그대로 이어 받는 손목 기둥 + 손바닥(둥근 상자)
-//   + 모은 손가락 덩어리 + 엄지를 SDF로 만들어 Surface Nets로 메시화해 붙임(마네킹 손목 이음선처럼 보임).
-//   손바닥은 허벅지 쪽(몸 안쪽)을 향하고, 손가락은 손바닥 쪽으로 살짝 굽힘.
+//   팔 메시를 손목 단면(평면)에서 정확히 자르고, 그 단면에서 손바닥으로 서서히 바뀌는 손목 + 납작한 손바닥
+//   + 붙인 네 손가락 판(얕은 홈 3개) + 따로 떨어진 엄지를 SDF로 만들어 Surface Nets로 메시화해 붙임(매장 마네킹 손).
+//   손바닥은 허벅지 쪽(몸 안쪽)을 향하고, 손가락은 손바닥 쪽으로 살짝 굽은 휴식 자세. 남녀 비율은 HAND_RATIO.
 // 치수 맞춤·팔 간격 판정은 원본 정점으로 그대로(그림만 바뀜). 좌우 대칭이라 오른손(x > 0)만 만들고 |x|로 거울상.
 import { roundBox, roundCone, custom, evalList, cullList } from './sdf.js';
 import { meshScene, listScene } from './surfaceNets.js';
 import { convexHull } from './meshSection.js';
 
 /** 손 메시 격자(cm) */
-export const HAND_GRID = 0.3;
+export const HAND_GRID = 0.24;
 /** 팔 메시를 자르는 위치(손목 고리 중심에서 손 쪽으로 cm) */
 export const HAND_CUT = 0;
-/** 손목 이음선: 손목 기둥이 잘린 팔 단면보다 이만큼(cm) 바깥 */
-const SEAM = 0.07;
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -85,65 +83,115 @@ function polySignedDistance(poly, a, b) {
   return inside ? -minD : minD;
 }
 
+/** 남녀 손 비율(키 H 대비). 손 길이 = 손목 가운데 ~ 가운뎃손가락 끝 */
+export const HAND_RATIO = {
+  male: { length: 0.108, palmW: 0.048, palmT: 0.0158 },
+  female: { length: 0.104, palmW: 0.044, palmT: 0.0145 },
+};
+/** 손바닥(손목 ~ 손가락 뿌리) 길이 / 손 길이 */
+const PALM_SHARE = 0.52;
+
+/** 2D 타원(반지름 rx, ry)까지 근사 거리(안쪽 음수) */
+function ellipseDistance(a, b, rx, ry) {
+  const k0 = Math.hypot(a / rx, b / ry);
+  const k1 = Math.hypot(a / (rx * rx), b / (ry * ry));
+  if (k1 < 1e-9) return -Math.min(rx, ry);
+  return (k0 * (k0 - 1)) / k1;
+}
+
 /**
- * 오른손 도형 목록(SDF). 키 H(cm)로 손 길이를, 손목 굵기로 손바닥 크기를 정함.
- * section: 팔을 자른 단면(w, t 좌표 볼록 다각형, 손목 기둥이 이어 받음)
+ * 오른손 도형 목록(SDF) — 매장 마네킹 손: 납작한 손바닥 + 붙인 네 손가락 판(두 마디, 안으로 살짝 굽음, 끝이 좁고 둥긂,
+ * 손가락 사이 얕은 홈 3개) + 따로 떨어진 엄지(손바닥 옆에서 검지 쪽으로).
+ * section: 팔을 자른 단면(w, t 좌표 볼록 다각형). 손목은 이 단면에서 손바닥 단면으로 서서히 바뀌어 단차가 없음.
  */
-export function handPrims(F, H, section) {
+export function handPrims(F, H, section, gender = 'male') {
+  const R = HAND_RATIO[gender] ?? HAND_RATIO.male;
   const { cw, w, t } = F;
-  // 손은 팔뚝 방향에서 아래로 조금 더 떨어뜨림(손목이 자연스럽게 펴진 자세)
-  const u = norm(add(F.u, [0, -0.35, 0]));
+  const u = F.u; // 손바닥은 팔뚝을 그대로 이어감(굽힘은 손가락에서)
   const tt = norm(sub(t, mul(u, dot(t, u))));
   const ww = norm(cross(tt, u));
   const W = mul(ww, dot(ww, w) < 0 ? -1 : 1);
   const M = (a, b, c) => ({ m: [a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]] }); // 열 = 로컬 축(t, u, w)
   const at = (s, a = 0, b = 0) => add(cw, add(mul(u, s), add(mul(W, a), mul(tt, b))));
+  const bendTo = (deg) => {
+    const r = (deg * Math.PI) / 180;
+    return norm(add(mul(u, Math.cos(r)), mul(tt, Math.sin(r))));
+  };
+  const frontOf = (d) => norm(sub(tt, mul(d, dot(tt, d))));
 
-  const palmLen = 0.054 * H;
-  const palmW = Math.max(F.width * 1.18, 0.036 * H);
-  const palmT = Math.max(F.thick * 0.8, 0.016 * H);
-  const fingLen = 0.05 * H;
-  const fingT = palmT * 0.84;
+  const handLen = R.length * H * 1.035; // 손가락을 굽힌 만큼(직선 거리가 줄어듦) 보정
+  const palmLen = PALM_SHARE * handLen;
+  const fingLen = handLen - palmLen;
+  const palmW = R.palmW * H;
+  const palmT = R.palmT * H;
 
-  // ① 손목 기둥: 자른 단면을 팔뚝 방향(F.u)으로 밀어냄. 단면 위(팔 쪽)는 팔 속에 숨고(−0.15cm),
-  //    단면에서는 SEAM만큼 바깥(얇은 이음선), 손 쪽 끝은 좁아지며 손바닥에 섞임
-  const U0 = F.u;
+  // ① 손목 + 손바닥 한 덩어리: 자른 팔 단면을 손 쪽으로 밀어내며 폭은 손바닥 폭으로, 두께는 손바닥 두께로 서서히 바꾸고
+  //    (손바닥 길이의 45%에서 다 바뀜) 그 단면 그대로 손가락 뿌리까지. 단면(s = HAND_CUT)에서는 팔과 같은 크기(단차 없음),
+  //    위쪽(팔 속)은 0.12cm 안으로 숨김
   const c0 = HAND_CUT;
-  const s0 = c0 - 1.5, s1 = c0 + 1.1;
-  const grow = (s) => -0.15 + (SEAM + 0.15) * smooth(c0 - 0.5, c0, s) - 0.5 * smooth(c0 + 0.25, s1, s);
-  const stub = custom(
+  const sMorph = c0 + 0.45 * palmLen;
+  const sEnd = c0 + palmLen;
+  const s0 = c0 - 1.5;
+  const sw1 = palmW / F.width, st1 = palmT / F.thick;
+  // 단면 중심(다각형 꼭짓점 평균): 손바닥 쪽은 이 중심의 매끈한 타원으로 바뀜(손목 다각형의 각진 면이 손바닥에 줄무늬로 남지 않게)
+  const cA = section.reduce((a, p) => a + p[0], 0) / section.length;
+  const cB = section.reduce((a, p) => a + p[1], 0) / section.length;
+  const sTaper = c0 + 0.72 * palmLen;
+  const heel = custom(
     (x, y, z) => {
       const q = [x - cw[0], y - cw[1], z - cw[2]];
-      const s = dot(q, U0);
-      const d2 = polySignedDistance(section, dot(q, F.w), dot(q, F.t)) - grow(s);
-      const dy = Math.max(s0 - s, s - s1);
+      const s = dot(q, F.u);
+      const e = smooth(c0, sMorph, s);
+      // 손가락 뿌리 쪽 끝은 손가락 판 크기로 좁아지고 끝 모서리는 둥글게(손가락과 이어지는 곳에 턱이 없게)
+      const e2 = smooth(sTaper, sEnd, s);
+      const sw = (1 + (sw1 - 1) * e) * (1 - 0.08 * e2), st = (1 + (st1 - 1) * e) * (1 - 0.18 * e2);
+      const grow = -0.12 * (1 - smooth(c0 - 0.7, c0 - 0.05, s)) - 0.45 * smooth(sEnd - 1.0, sEnd, s);
+      const a = dot(q, F.w), b = dot(q, F.t);
+      const dPoly = polySignedDistance(section, a / sw, b / st) * Math.min(sw, st);
+      const dEll = ellipseDistance(a - cA, b - cB, (F.width / 2) * sw, (F.thick / 2) * st);
+      const d2 = dPoly + (dEll - dPoly) * e - grow;
+      const dy = Math.max(s0 - s, s - sEnd);
       if (dy > 0) return d2 > 0 ? Math.hypot(d2, dy) : dy;
       return Math.max(d2, dy);
     },
-    sub(cw, [7, 7, 7]),
-    add(cw, [7, 7, 7]),
-    { k: 0.01, slack: 0.3 },
+    sub(cw, [9, 9, 9]),
+    add(cw, [9, 9, 9]),
+    { k: 0.01, slack: 0.4 },
   );
 
-  // ② 손바닥: 두께 방향은 완전히 둥근(알약 단면) 상자. 손목 기둥과 넓게 섞어 턱이 없게
-  const rPalm = palmT / 2;
-  const palm = roundBox(at(c0 + 0.4 + palmLen / 2, 0, 0), [0.01, palmLen / 2 - rPalm * 0.6, palmW / 2 - rPalm], rPalm, M(tt, u, W), { k: 2.0 });
+  const pB = sEnd;
 
-  // ③ 모은 손가락: 손바닥 쪽(tt)으로 12° 굽힌 한 덩어리
-  const bend = (12 * Math.PI) / 180;
-  const uf = norm(add(mul(u, Math.cos(bend)), mul(tt, Math.sin(bend))));
-  const tf = norm(sub(tt, mul(uf, dot(tt, uf))));
-  const base = at(c0 + 0.4 + palmLen - 1.2, -palmW * 0.02, palmT * 0.06);
-  const rF = fingT / 2;
-  const fingers = roundBox(add(base, mul(uf, fingLen * 0.5 - rF * 0.4)), [0.01, fingLen * 0.5 - rF * 0.6, palmW * 0.45 - rF], rF, M(tf, uf, W), { k: 2.6 });
+  // ③ 네 손가락: 붙인 판 두 마디(뿌리 10°, 끝 26° 손바닥 쪽으로 굽음), 끝으로 갈수록 좁고 얇아지고 끝은 둥긂
+  const knuckle = at(pB - 0.8, -palmW * 0.03, 0);
+  const d1 = bendTo(10), d2 = bendTo(26);
+  const L1 = 0.56 * fingLen, L2 = fingLen - L1;
+  const w1 = 0.9 * palmW, w2 = 0.8 * palmW;
+  const f1 = 0.8 * palmT, f2 = 0.64 * palmT;
+  const r1 = f1 * 0.49, r2 = f2 * 0.49;
+  const mid = add(knuckle, mul(d1, L1));
+  const seg1 = roundBox(add(knuckle, mul(d1, L1 / 2)), [f1 / 2 - r1, L1 / 2, w1 / 2 - r1], r1, M(frontOf(d1), d1, W), { k: 1.0 });
+  const seg2 = roundBox(add(mid, mul(d2, L2 / 2 - r2 * 0.5)), [f2 / 2 - r2, L2 / 2 - r2 * 0.5, w2 / 2 - r2], r2, M(frontOf(d2), d2, W), { k: 0.6 });
+  // 손가락 사이 얕은 홈 3개(손등·손바닥 양쪽, 폭 약 0.5cm·깊이 약 0.07cm). 두 마디 경계(mid)에서 꺾임
+  const GR = 0.4, GOUT = GR - 0.07;
+  const grooves = [];
+  for (const o of [-0.25, 0, 0.25]) {
+    for (const side of [1, -1]) {
+      const a0 = add(add(knuckle, mul(d1, 1.2)), add(mul(W, o * w1), mul(frontOf(d1), side * (f1 / 2 + GOUT))));
+      const am = add(add(mid, mul(W, (o * (w1 + w2)) / 2)), mul(frontOf(d1), side * ((f1 + f2) / 4 + GOUT)));
+      const a1 = add(add(mid, mul(d2, L2 - r2 * 2.2)), add(mul(W, o * w2), mul(frontOf(d2), side * (f2 / 2 + GOUT))));
+      grooves.push(roundCone(a0, am, GR, GR, { op: 1, k: 0.3 }), roundCone(am, a1, GR, GR, { op: 1, k: 0.3 }));
+    }
+  }
 
-  // ④ 엄지: 손바닥 앞쪽(검지 쪽) 가장자리를 따라 손가락 쪽으로, 손바닥 면에 붙임
-  const thumbA = at(c0 + 0.4 + palmLen * 0.18, palmW * 0.36, palmT * 0.12);
-  const thumbDir = norm(add(add(mul(u, 0.95), mul(W, 0.06)), mul(tt, 0.18)));
-  const thumbB = add(thumbA, mul(thumbDir, 0.034 * H));
-  const thumb = roundCone(thumbA, thumbB, palmT * 0.38, palmT * 0.32, { k: 1.4 });
+  // ④ 엄지: 손바닥 옆 엄지 쪽(앞) 뿌리에서 손끝 방향으로, 살짝 앞·손바닥 쪽으로 나와 검지 쪽으로 붙음. 손가락과는 떨어져 있음
+  const fwd = norm(sub([0, 0, 1], mul(u, u[2])));
+  const TA = at(c0 + 0.32 * palmLen, palmW * 0.4, palmT * 0.2);
+  const TB = add(TA, mul(norm(add(add(mul(u, 0.85), mul(fwd, 0.25)), mul(tt, 0.15))), 0.028 * H));
+  const TC = add(TB, mul(norm(add(add(mul(u, 0.95), mul(fwd, -0.05)), mul(tt, 0.22))), 0.022 * H));
+  const thumb1 = roundCone(TA, TB, palmT * 0.46, palmT * 0.38, { k: 1.2 });
+  const thumb2 = roundCone(TB, TC, palmT * 0.38, palmT * 0.31, { k: 0.5 });
 
-  return [stub, palm, fingers, thumb];
+  return [heel, seg1, seg2, ...grooves, thumb1, thumb2];
 }
 
 /**
@@ -204,7 +252,7 @@ export function replaceHands(model, positions, normals, indices, height, h = HAN
     }
   }
   const sectionPoly = convexHull(section);
-  const list = handPrims(F, height, sectionPoly);
+  const list = handPrims(F, height, sectionPoly, model.gender);
   const hand = meshScene(listScene(list, { cullList, evalList }), h);
   const nb = outP.length / 3;
   const P = new Float32Array(outP.length + hand.positions.length);

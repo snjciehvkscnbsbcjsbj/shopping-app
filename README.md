@@ -32,7 +32,7 @@
   - 신발: 발 길이 + 여유(운동화 5~10mm, 구두·플랫·힐 3~7mm, 샌들 0~8mm). 발볼이 넓으면 '반 사이즈 업 권장'
 - 체형 프로필에 엉덩이둘레·허벅지둘레·다리 안쪽 길이(인심)·발 길이(mm)·발볼이 있습니다. 키와 체형 축(하체 축은 '허벅지' 하나 추가)으로 추정하고, 직접 입력하면 그 값을 씁니다(화면에 `추정`/`직접 입력` 표시).
 - 코디 3D 입어보기(`#/tryon`): 상의·하의·신발 슬롯을 같이 입힘. 상세의 `3D로 입어보기`는 그 슬롯만 바꾸고 나머지는 유지, 슬롯은 좋아요·장바구니·검색에서 바꿀 수 있음. 상의 밑단은 하의 위로 덮음(넣어 입지 않음). 하의·신발 메시도 상의처럼 Web Worker에서 따로 만듦. 2D 정면 보기는 상의만.
-- 화면 예시: `docs/screenshots/` (`onme-*` 노트북, `phone-*`·`mobile-*` 폰, `ai-*` 코디·사진 검색, `hands-before-after.jpg`, `thigh-thin-normal-thick.jpg`)
+- 화면 예시: `docs/screenshots/` (`onme-*` 노트북, `phone-*`·`mobile-*` 폰, `ai-*` 코디·사진 검색, `hands-before-after.jpg`, `hands-v2-compare.jpg`, `thigh-thin-normal-thick.jpg`)
 
 ## 출처
 
@@ -45,7 +45,7 @@
 ## 마네킹 3D 모델
 
 - 마네킹 기본 모델: MakeHuman (CC0)
-  - 손: 원본 손은 손가락이 벌어져 있어, 손목 아래를 잘라 단순한 마네킹 손(손바닥 + 모은 손가락 + 엄지, SDF)으로 바꿔 그립니다(`src/lib/body3d/hands.js`). 주소에 `?hands=mesh`를 붙이면 원본 손(비교용).
+  - 손: 원본 손은 손가락이 벌어져 있어, 손목 아래를 잘라 매장 마네킹 손으로 바꿔 그립니다(`src/lib/body3d/hands.js`). 손목 단면에서 손바닥으로 매끄럽게 이어지는 납작한 손바닥 + 붙인 네 손가락 판(얕은 홈 3개, 안으로 살짝 굽음) + 따로 떨어진 엄지. 손 길이는 키의 약 10.8%(여자 10.4%). 주소에 `?hands=mesh`를 붙이면 원본 손(비교용). 비교: `docs/screenshots/hands-v2-compare.jpg`
   - 하체: 엉덩이둘레·허벅지둘레에 맞춰 엉덩이(몸통 중심축)와 허벅지(다리 중심축)를 반지름 방향으로 늘리고 줄입니다. 바지 쉘은 이 다리를 재서 만듭니다.
   - MakeHuman 1.3.0으로 내보낸 OBJ(에셋 CC0)를 `scripts/buildMannequin.js`로 변환한 `public/models/male.glb`, `female.glb`를 씁니다.
   - 원본 OBJ는 레포에 넣지 않습니다. 다시 만들 때: `node scripts/buildMannequin.js <OBJ 폴더>` (기본 `C:\dev\makehuman-exports`)
